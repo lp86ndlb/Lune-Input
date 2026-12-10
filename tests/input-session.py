@@ -79,6 +79,62 @@ def check():
             assert time.monotonic() < deadline, "Rime did not apply the settings"
             time.sleep(.1)
 
+    def test_punctuation():
+        key(0xff1b)
+        assert key(ord("/")) == ["/"] and key(ord("\\")) == ["、"]
+        for raw, symbol, output in (("tai", "/", "/"), ("nihao", "\\", "、")):
+            first = type_word(raw)[0]
+            assert "".join(key(ord(symbol))) == first + output
+        window = ui["Window"](app, ui["Settings"]())
+        window.controls["slash"].set_active_id("menu")
+        window.controls["backslash"].set_active_id("\\")
+        window.apply_button.clicked()
+        window.destroy()
+        wait_for(lambda: key(ord("\\")) == ["\\"])
+        key(ord("/"))
+        assert [word.split()[0] for word in panel()[:2]] == ["、", "/"]
+        key(0xff1b)
+        saved = ui["Settings"]()
+        assert saved.values["slash"] == "menu" and saved.values["backslash"] == "\\"
+        saved.save({"slash": "\\", "backslash": "/"})
+        wait_for(lambda: key(ord("/")) == ["\\"])
+        assert key(ord("\\")) == ["/"]
+        saved.save({"slash": "/", "backslash": "、"})
+        wait_for(lambda: key(ord("\\")) == ["、"])
+        assert key(ord("/")) == ["/"]
+
+        def plain_key(ch, modifiers=0):
+            events, handled = ctx.ProcessKeyEventBatch(ord(ch), 0, modifiers, False, 0)
+            ctx.ProcessKeyEventBatch(ord(ch), 0, modifiers, True, 0)
+            return [str(v) for k, v in events if k == 0], handled
+
+        assert saved.values["english_slash"] == saved.values["english_backslash"] == "Original"
+        key(0xffe1, 50)
+        assert str(controller.CurrentInputMethod()).startswith("keyboard-")
+        try:
+            for sym in ("/", "\\"):
+                commits, handled = plain_key(sym)
+                assert not handled or commits == [sym]
+            window = ui["Window"](app, ui["Settings"]())
+            window.controls["english_slash"].set_active_id("Comma")
+            window.controls["english_backslash"].set_active_id("Reverse")
+            window.apply_button.clicked()
+            assert not window.changes(), window.status.get_text()
+            window.destroy()
+            assert ui["Settings"]().values["english_slash"] == "Comma"
+            assert plain_key("/")[0] == ["、"] and plain_key("\\")[0] == ["/"]
+            for modifier in (1, 4, 8, 64):
+                assert "、" not in plain_key("/", modifier)[0]
+            key(0xffe2, 62)
+            assert str(controller.CurrentInputMethod()) == "rime"
+            assert plain_key("/")[0] == ["/"] and plain_key("\\")[0] == ["、"]
+            controller.SetCurrentIM("keyboard-cn")  # explicitly selecting another IM
+            commits, handled = plain_key("/")
+            assert not handled or commits == ["/"]
+        finally:
+            controller.SetCurrentIM("rime")
+            saved.save({"english_slash": "Original", "english_backslash": "Original"})
+
     def test_arrows():
         left, right = 0xff51, 0xff53
 
@@ -162,6 +218,22 @@ def check():
         match.remove()
         assert mouse_commits == ["Ω"], mouse_commits
 
+        def contextual(raw, left, right):
+            ctx.SetSurroundingText(left + right, len(left), len(left))
+            return type_word(raw)
+
+        ordinary_ba = contextual("ba", "", "")
+        for raw, left, right, desired in (
+            ("ba", "太小了", "", "吧"), ("ba", "我们走", "", "吧"),
+            ("ba", "请", "门关上", "把"), ("ba", "我想", "这个", "把"),
+            ("ba", "", "文件", "把"), ("ba", "一", "椅子", "把"),
+            ("zai", "明天", "说", "再"), ("zai", "我住", "北京", "在"),
+            ("zuo", "写", "业", "作"), ("zuo", "一起", "饭", "做"),
+            ("de", "跑", "快", "得"), ("de", "我", "电脑", "的"),
+        ):
+            assert contextual(raw, left, right)[0] == desired, (left, raw, right, candidates)
+        assert contextual("ba", "请。", "") == ordinary_ba
+
         def ban(text, cursor, anchor=None):
             ctx.SetSurroundingText(text, cursor, cursor if anchor is None else anchor)
             return type_word("ban")
@@ -196,6 +268,7 @@ def check():
                         "en / eng": True})
         wait_for(lambda: "上班" in type_word("sangban") and "℃" in type_word("sheshidu"))
         assert not ui["Settings"]().values["context"]
+        assert contextual("ba", "请", "门关上") == ordinary_ba
         assert ban("电路", 2) == plain and "火车" not in type_word("huoce")
         assert "丰收" in type_word("fenshou")
         apply_controls({"context": True, "s / sh": False})
@@ -215,6 +288,7 @@ def check():
         ui = runpy.run_path(str(settings_path), run_name="lune_test_settings")
         app = ui["Gtk"].Application(application_id="io.github.lp86ndlb.LuneInput.KeyTest")
         assert app.register(None)
+        test_punctuation()
         test_arrows()
         test_suggestions()
         repairs = {
@@ -243,6 +317,8 @@ def check():
             assert key(shift, code) == ["hello"]
             assert controller.CurrentInputMethod() == "keyboard-cn"
             assert key(shift, code) == [] and controller.CurrentInputMethod() == "rime"
+        from typed_words import check as check_typed_words
+        check_typed_words(type_word, key, panel, lambda: preedit_text)
         print("符号候选、双侧上下文、模糊音开关、拼音光标、Shift、纠错及点选通过。")
     finally:
         ctx.FocusOut()

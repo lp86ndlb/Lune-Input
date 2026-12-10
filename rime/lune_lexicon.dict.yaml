@@ -1,0 +1,15 @@
+---
+name: lune_lexicon
+version: '1'
+sort: by_weight
+use_preset_vocabulary: true
+import_tables:
+- luna_pinyin
+- lune_pack_places
+- lune_pack_steam
+- lune_pack_counterstrike
+- lune_pack_genshin
+- lune_pack_arknights
+- lune_pack_starrail
+- lune_pack_memes
+...

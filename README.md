@@ -52,12 +52,15 @@ im-config -n fcitx5
 | 纠正多打的字母 | 输入 `qiing`，第二格提示 `qing〔纠错〕`。连打 `qiingwen` 也能按 2 改回 `qingwen`，继续选「请问」。 |
 | 选择候选词 | 每页最多九个，数字 1–9 直接选词，空格确认高亮候选。喜欢用方向键选词时，在「输入」中打开「左右方向键选词」，光标位于拼音末尾时即可用 → 和 ← 切换候选。 |
 | 查看拼音切分 | 输入 `shurufa` 显示为 `shu'ru'fa`。单引号标记拼音引擎识别的音节边界。 |
+| 区分已输入的词和长词补全 | 输入 `taixiaol` 显示为 `tai'xiao'l`，按空格输入「太小了」，按 2 输入「太小了吧」。打全 `taixiaoleba` 时，「太小了吧」排第一。 |
+| 用简拼找回自造词 | 分段选字组成新词后，全拼、首字母和混拼都能查到它。例如「月糖桥」可用 `yuetangqiao`、`ytq` 或 `yuetanq` 查找，各种拼法累积到同一条用户词频。 |
 | 改一个拼错的字母 | ← 按音节向左跳，→ 向右移动一个字母。例如 `shu'ru'fa` 从末尾按两次 ← 到 `ru` 的开头，再按一次 → 到 `r` 和 `u` 之间。 |
 | 输入单位和数学符号 | 在中文模式下输入 `sheshidu`、`du`、`pi`、`oumu`，按 2 分别输入 ℃、°、π、Ω。`omega` 的第二、第三项分别是 ω 和 Ω。 |
-| 按前后文选词 | 同样输入 `ban`，光标在「电路」后可优先选「板」，在「主任」前可优先选「班」。原首选保留在第一格。 |
+| 按前后文选词 | 输入 `zai`，在「明天」与「说」之间首选「再」，在「我住」与「北京」之间首选「在」。语境明确时，原本排第二的同音字可以升到第一格。 |
 | 配置模糊音 | 「模糊音」页可分别勾选 z/zh、c/ch、s/sh 和各组前后鼻音。默认仅开启 en/eng 和 in/ing。an/ang、ian/iang 和 uan/uang 各有独立开关。 |
 | 中英混输 | 简拼 `key` 优先候选「可以」。输入 `wifimima` 可候选「Wi-Fi密码」，`macosbanben` 可候选「macOS版本」。 |
 | 补全长词 | 输入 `caozuox` 可候选「操作系统」，`rengongzh` 可候选「人工智能」。 |
+| 输入顿号或斜杠 | 默认情况下，中文按 `\` 上屏「、」，英文按 `\` 上屏反斜杠。两种模式下按 `/` 都上屏正斜杠。 |
 | 输入等号 | 没有正在编辑的拼音时，`=` 直接上屏。有候选时，`=` 和 `-` 可翻页。 |
 
 仓库附带八股文词频、雾凇拼音的英文与中英混输词表，以及从雾凇基础词表生成的长词前缀。IT 专业词来自清华大学开放中文词库，日常输入可离线使用。需要更新 IT 词表时，在 Fcitx5 正在运行的桌面会话中执行以下命令。
@@ -98,16 +101,17 @@ sudo apt install build-essential pkg-config patch xz-utils binutils \
 | 分页 | 可调整的选项 |
 | --- | --- |
 | 输入 | 左右方向键选词、Shift 保留原文、第二候选纠错、符号候选、根据前后文联想、音节分隔符 |
+| 标点 | 分别设置中、英文模式的正斜杠和反斜杠。两种模式都可选 `/`、`\` 或顿号，中文模式还可以显示符号候选。英文自定义映射需要输入集成。 |
 | 模糊音 | 分别勾选平翘舌音、前后鼻音及其他声母和韵母，共 14 组 |
 | 候选框 | 每页 1–9 项、候选字体及字重、右边框动画时长 |
-| 词库 | 英文候选及权重、中英混输、专业词与长词补全、检查 IT 词库更新 |
+| 词库 | 管理内置和导入的词库、英文候选及权重、中英混输、专业词与长词补全、检查 IT 词库更新 |
 
 **输入集成**为托盘添加 **右键 → Lune Input → 配置…**，在中英文模式下都能打开，也提供 Shift 原文上屏和第二候选纠错。用方向键编辑时，光标到达拼音两端就会停住。适配 Ubuntu 24.04 amd64 的 `fcitx5-rime 5.1.4-2build2`。在仓库根目录执行以下命令，然后重启 Fcitx5。
 
 ```bash
 sudo apt install build-essential pkg-config patch xz-utils fcitx5-modules-dev \
   libfcitx5core-dev libfcitx5config-dev libfcitx5utils-dev libglib2.0-dev \
-  librime-dev libgoogle-glog-dev libboost-dev libfmt-dev libimecore-dev libime-data-language-model
+  librime-dev libgoogle-glog-dev libboost-dev libfmt-dev darts libmarisa-dev libimecore-dev libime-data-language-model
 ./scripts/build-integration
 ./scripts/install --with-integration
 ```
@@ -116,13 +120,17 @@ sudo apt install build-essential pkg-config patch xz-utils fcitx5-modules-dev \
 
 「符号候选」和「根据前后文联想」在输入集成中默认开启，可以分别关闭。符号按完整拼写触发，支持手动分音。拼写与符号的对应关系见[符号词库](rime/lune_symbol_words.yaml)。
 
-前后文联想使用本机的 libime 中文语言模型，最多参考光标左右各四个相邻汉字。例如在「主任」前输入 `ban`，可以在靠前的位置选「班」。选区按即将替换的位置计算。
+在 **词库 → 管理词库** 可以单独勾选地名、Steam 游戏、反恐精英、原神、明日方舟、崩坏：星穹铁道和网络热词。各库收录精选名称、术语或常用表达。也可以导入 UTF-8 纯文本（每行一词）、TSV 或含具体词条的 Rime 字典。含英文或数字的词条需在第二列写上用空格分音的拼音，例如 `反恐精英2` 对应 `fan kong jing ying er`。移除导入词库时会保留原文件。
+
+前后文联想使用本机的 libime 中文语言模型，最多参考光标左右各四个相邻汉字。同样输入 `ba`，「太小了」后优先显示「吧」，在「请」和「门关上」之间优先显示「把」。选区按即将替换的位置计算。
 
 Lune 优先使用应用通过输入法接口传来的文字。Edge 等浏览器在 X11 下使用 GTK 输入接口时，可通过桌面的 AT-SPI 辅助功能接口补充上下文。Lune 在后台核对发送按键的进程，只读取其当前聚焦的可编辑字段。上下文随这次拼写结束而释放。密码框、敏感字段或无法提供上下文的应用沿用常规排序。关闭「根据前后文联想」会同时关闭两种来源。
 
 「第二候选提示拼音纠错」同时控制字母颠倒和误连按。颠倒字母支持单个音节。误连按支持连续拼音，一次检查一处重复字母，优先删去最少的字母，得到唯一可完整切分的拼写时才提示。`jinnian`（今年）和 `zhongguo`（中国）中相邻的相同字母各属两个音节，会按原拼写出词。第一格照常选用，每页只有一项时会隐藏纠错提示。
 
 Rime 选项保存在当前用户的 `fcitx5/rime/lune_preferences.yaml`，点击「应用」会自动请求重新部署。Shift 和外观设置通过正在运行的 Fcitx5 保存。边框时长需要上文的 X11 动画组件。两个构建完成后也可以运行 `./scripts/install --with-renderer --with-integration` 一并安装。系统 Rime 前端升级后，加载器会先使用发行版插件。
+
+默认情况下，中文模式下按 `\` 输入顿号「、」，按 `/` 输入半角正斜杠。英文模式下两个键均按原样输入。
 
 更多主题和候选方向设置位于 `fcitx5-configtool` 的「附加组件 → 经典用户界面」。默认候选字体为 Noto Sans CJK SC Medium 11，扩展汉字由花园明朝字体补充显示。
 

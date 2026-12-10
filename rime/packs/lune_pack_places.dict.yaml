@@ -1,0 +1,250 @@
+# Lune curated vocabulary
+---
+name: lune_pack_places
+version: '1'
+sort: by_weight
+lune_title: 中国地名
+lune_count: 242
+...
+北京市	bei jing shi
+上海市	shang hai shi
+天津市	tian jin shi
+重庆市	chong qing shi
+河北省	he bei sheng
+河南省	he nan sheng
+山东省	shan dong sheng
+山西省	shan xi sheng
+辽宁省	liao ning sheng
+吉林省	ji lin sheng
+黑龙江省	hei long jiang sheng
+江苏省	jiang su sheng
+浙江省	zhe jiang sheng
+安徽省	an hui sheng
+福建省	fu jian sheng
+江西省	jiang xi sheng
+湖北省	hu bei sheng
+湖南省	hu nan sheng
+广东省	guang dong sheng
+海南省	hai nan sheng
+四川省	si chuan sheng
+贵州省	gui zhou sheng
+云南省	yun nan sheng
+陕西省	shan xi sheng
+甘肃省	gan su sheng
+青海省	qing hai sheng
+台湾省	tai wan sheng
+内蒙古自治区	nei meng gu zi zhi qu
+广西壮族自治区	guang xi zhuang zu zi zhi qu
+西藏自治区	xi zang zi zhi qu
+宁夏回族自治区	ning xia hui zu zi zhi qu
+新疆维吾尔自治区	xin jiang wei wu er zi zhi qu
+香港特别行政区	xiang gang te bie xing zheng qu
+澳门特别行政区	ao men te bie xing zheng qu
+石家庄	shi jia zhuang
+太原	tai yuan
+沈阳	shen yang
+长春	chang chun
+哈尔滨	ha er bin
+南京	nan jing
+杭州	hang zhou
+合肥	he fei
+福州	fu zhou
+南昌	nan chang
+济南	ji nan
+郑州	zheng zhou
+武汉	wu han
+长沙	chang sha
+广州	guang zhou
+海口	hai kou
+成都	cheng du
+贵阳	gui yang
+昆明	kun ming
+西安	xi an
+兰州	lan zhou
+西宁	xi ning
+台北	tai bei
+呼和浩特	hu he hao te
+南宁	nan ning
+拉萨	la sa
+银川	yin chuan
+乌鲁木齐	wu lu mu qi
+香港	xiang gang
+澳门	ao men
+苏州	su zhou
+无锡	wu xi
+常州	chang zhou
+南通	nan tong
+扬州	yang zhou
+徐州	xu zhou
+盐城	yan cheng
+连云港	lian yun gang
+淮安	huai an
+泰州	tai zhou
+宿迁	su qian
+昆山	kun shan
+宁波	ning bo
+温州	wen zhou
+绍兴	shao xing
+嘉兴	jia xing
+湖州	hu zhou
+金华	jin hua
+义乌	yi wu
+台州	tai zhou
+舟山	zhou shan
+丽水	li shui
+衢州	qu zhou
+厦门	xia men
+泉州	quan zhou
+漳州	zhang zhou
+莆田	pu tian
+宁德	ning de
+龙岩	long yan
+南平	nan ping
+三明	san ming
+青岛	qing dao
+烟台	yan tai
+威海	wei hai
+潍坊	wei fang
+临沂	lin yi
+济宁	ji ning
+淄博	zi bo
+日照	ri zhao
+深圳	shen zhen
+珠海	zhu hai
+佛山	fo shan
+东莞	dong guan
+中山	zhong shan
+惠州	hui zhou
+江门	jiang men
+潮州	chao zhou
+汕头	shan tou
+肇庆	zhao qing
+湛江	zhan jiang
+茂名	mao ming
+韶关	shao guan
+梅州	mei zhou
+桂林	gui lin
+柳州	liu zhou
+北海	bei hai
+玉林	yu lin
+德阳	de yang
+绵阳	mian yang
+乐山	le shan
+眉山	mei shan
+宜宾	yi bin
+泸州	lu zhou
+南充	nan chong
+自贡	zi gong
+广元	guang yuan
+都江堰	du jiang yan
+攀枝花	pan zhi hua
+遵义	zun yi
+安顺	an shun
+凯里	kai li
+大理	da li
+丽江	li jiang
+香格里拉	xiang ge li la
+西双版纳	xi shuang ban na
+景洪	jing hong
+玉溪	yu xi
+保山	bao shan
+曲靖	qu jing
+抚仙湖	fu xian hu
+张家界	zhang jia jie
+湘潭	xiang tan
+株洲	zhu zhou
+岳阳	yue yang
+常德	chang de
+长江三峡	chang jiang san xia
+宜昌	yi chang
+襄阳	xiang yang
+黄石	huang shi
+荆州	jing zhou
+恩施	en shi
+十堰	shi yan
+九江	jiu jiang
+景德镇	jing de zhen
+赣州	gan zhou
+上饶	shang rao
+黄山	huang shan
+芜湖	wu hu
+马鞍山	ma an shan
+六安	lu an
+洛阳	luo yang
+开封	kai feng
+安阳	an yang
+南阳	nan yang
+焦作	jiao zuo
+三门峡	san men xia
+秦皇岛	qin huang dao
+承德	cheng de
+唐山	tang shan
+保定	bao ding
+邯郸	han dan
+张家口	zhang jia kou
+大连	da lian
+鞍山	an shan
+丹东	dan dong
+延吉	yan ji
+白山	bai shan
+牡丹江	mu dan jiang
+齐齐哈尔	qi qi ha er
+大庆	da qing
+佳木斯	jia mu si
+呼伦贝尔	hu lun bei er
+鄂尔多斯	e er duo si
+包头	bao tou
+满洲里	man zhou li
+日喀则	ri ka ze
+林芝	lin zhi
+山南	shan nan
+格尔木	ge er mu
+德令哈	de ling ha
+嘉峪关	jia yu guan
+敦煌	dun huang
+张掖	zhang ye
+天水	tian shui
+酒泉	jiu quan
+延安	yan an
+咸阳	xian yang
+宝鸡	bao ji
+汉中	han zhong
+榆林	yu lin
+伊犁	yi li
+喀什	ka shi
+阿克苏	a ke su
+吐鲁番	tu lu fan
+克拉玛依	ke la ma yi
+库尔勒	ku er lei
+喀纳斯	ka na si
+三亚	san ya
+儋州	dan zhou
+琼海	qiong hai
+澎湖	peng hu
+高雄	gao xiong
+台中	tai zhong
+花莲	hua lian
+九龙	jiu long
+氹仔	dang zai
+九寨沟	jiu zhai gou
+稻城亚丁	dao cheng ya ding
+哈巴雪山	ha ba xue shan
+玉龙雪山	yu long xue shan
+峨眉山	e mei shan
+泰山	tai shan
+华山	hua shan
+庐山	lu shan
+武夷山	wu yi shan
+千岛湖	qian dao hu
+洞庭湖	dong ting hu
+鄱阳湖	po yang hu
+赛里木湖	sai li mu hu
+纳木错	na mu cuo
+羊卓雍措	yang zhuo yong cuo
+可可西里	ke ke xi li
+鼓浪屿	gu lang yu
+乌镇	wu zhen
+南浔	nan xun
+景山公园	jing shan gong yuan
+故宫博物院	gu gong bo wu yuan
+莫高窟	mo gao ku

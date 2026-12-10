@@ -1,0 +1,4 @@
+patch:
+  translator/dictionary: lune_lexicon
+  # Keep learned phrases and their frequencies in the original Luna database.
+  translator/user_dict: luna_pinyin

@@ -50,10 +50,18 @@ def install():
 
     schema_name = "luna_pinyin_simp.schema.yaml"
     schema_path = fcitx / "rime" / schema_name
-    include("rime", "lune_navigation.yaml", schema_path.parent)
+    include("rime", "lune_navigation.yaml lune_punctuation.yaml", schema_path.parent)
+    packs_layer = "lune_dictionary:/patch?"
+    include("rime", "lune_dictionary.yaml", schema_path.parent)
+    for pack in (ROOT / "rime/packs").glob("lune_pack_*.dict.yaml"):
+        files[schema_path.parent / pack.name] = pack
+    index = schema_path.parent / "lune_lexicon.dict.yaml"
+    if not index.exists():
+        files[index] = ROOT / "rime" / index.name
     original = schema_path if schema_path.exists() else Path("/usr/share/rime-data") / schema_name
     schema = original.read_text()
     navigation = "lune_navigation:/patch?"
+    punctuation = "lune_punctuation:/patch?"
     layers = ["lune_integration:/patch?", "lune_preferences:/patch?"]
     # Patch the complete schema so Ubuntu's translators and processors are preserved.
     if re.search(r"^__patch:", schema, re.MULTILINE):
@@ -62,17 +70,22 @@ def install():
         existing = document["__patch"]
         steps = list(existing) if isinstance(existing, list) else [existing]
         updated = steps + [ref for ref in layers if ref not in steps]
+        if punctuation not in updated:
+            updated.insert(updated.index(layers[0]), punctuation)
         if navigation not in updated:
             updated.insert(0, navigation)  # User overrides follow the defaults.
+        if packs_layer not in updated:
+            updated.insert(updated.index(navigation) + 1, packs_layer)
         if updated != steps:
             document["__patch"] = updated
             schema = yaml.safe_dump(document, sort_keys=False, allow_unicode=True)
     else:
         schema = schema.rstrip() + "\n\n__patch:\n" + "".join(
-            f"  - {ref}\n" for ref in [navigation, "luna_pinyin_simp.custom:/patch?", *layers])
+            f"  - {ref}\n" for ref in [navigation, packs_layer, "luna_pinyin_simp.custom:/patch?", punctuation, *layers])
     files[schema_path] = schema.encode()
     settings = fcitx / "lune/settings.py"
     files[settings] = ROOT / "scripts/lune-settings"
+    files[settings.with_name("lune_lexicons.py")] = ROOT / "scripts/lune_lexicons.py"
     icon_theme = DATA / "icons/hicolor"
     app_icon = icon_theme / "scalable/apps" / f"{APP_ID}.svg"
     files[app_icon] = ROOT / "icons" / app_icon.name

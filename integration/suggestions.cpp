@@ -1,7 +1,9 @@
 #include "suggestions.h"
+#include "typedwords.h"
 
 #include <algorithm>
 #include <exception>
+#include <limits>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -82,78 +84,123 @@ const libime::LanguageModel *chineseModel() {
     return model.get();
 }
 
-struct ScoredWord {
-    std::string_view text;
-    float baseline;
-    bool whole;
+// Each side contains at most four Han characters, so all of its word splits
+// can be scored cheaply. Keep the most likely token sequence for each cut.
+using Tokens = std::vector<std::string_view>;
+struct Cut {
+    std::string_view adjacent;
+    Tokens remaining;
 };
 
-std::vector<ScoredWord> neighborWords(const libime::LanguageModel &model,
-                                      const std::vector<std::string_view> &words) {
-    std::vector<ScoredWord> result;
-    for (auto word : words) {
-        if (model.index(word) != model.unknown()) {
-            // Prefer the whole neighboring word: 银行 is not a lone 行.
-            result.clear();
-            result.push_back({word, model.singleWordScore(word), true});
-        } else {
-            std::vector<std::string_view> chars;
-            auto end = word.data() + word.size();
-            for (auto p = word.data(); p < end;) {
-                auto next = fcitx::utf8::nextChar(p);
-                chars.emplace_back(p, next - p);
-                p = next;
+Tokens segmentWords(const libime::LanguageModel &model, std::string_view text) {
+    if (text.empty()) {
+        return {};
+    }
+    std::vector<size_t> ends;
+    for (auto p = text.data(); p != text.data() + text.size();) {
+        p = fcitx::utf8::nextChar(p);
+        ends.push_back(p - text.data());
+    }
+    Tokens best;
+    float high = std::numeric_limits<float>::lowest();
+    for (size_t mask = 0; mask < (1u << (ends.size() - 1)); ++mask) {
+        Tokens words;
+        size_t start = 0;
+        for (size_t i = 0; i < ends.size(); ++i) {
+            if (i + 1 == ends.size() || (mask & (1u << i))) {
+                words.push_back(text.substr(start, ends[i] - start));
+                start = ends[i];
             }
-            // A partial word such as 巧克 can form a known compound across the cursor.
-            result.push_back({word, model.wordsScore(model.nullState(), chars), false});
+        }
+        float score = model.wordsScore(model.nullState(), words);
+        if (score > high) {
+            high = score;
+            best = std::move(words);
         }
     }
-    return result;
+    return best;
 }
 
-// Log likelihood gain for adjacent words over their independent frequencies.
-// A compound can also be a single vocabulary entry in the system model.
-float association(const libime::LanguageModel &model, ScoredWord left, ScoredWord right) {
-    float baseline = left.baseline + right.baseline;
-    float gain = left.whole && right.whole
-        ? model.wordsScore(model.nullState(), {left.text, right.text}) - baseline : 0;
-    std::string compound(left.text);
-    compound += right.text;
-    if (model.index(compound) != model.unknown()) {
-        gain = std::max(gain, model.singleWordScore(compound) - baseline - 1.0f);
+std::vector<Cut> contextCuts(const libime::LanguageModel &model, const Tokens &near, bool left) {
+    auto all = near.empty() ? std::string_view{} : near.back();
+    std::vector<Cut> cuts{{{}, segmentWords(model, all)}};
+    for (auto adjacent : near) {
+        auto remaining = left ? all.substr(0, all.size() - adjacent.size()) : all.substr(adjacent.size());
+        cuts.push_back({adjacent, segmentWords(model, remaining)});
     }
-    return gain;
+    return cuts;
+}
+
+float contextualScore(const libime::LanguageModel &model, const std::vector<Cut> &left,
+                      std::string_view candidate, const std::vector<Cut> &right) {
+    float best = std::numeric_limits<float>::lowest();
+    Tokens words;
+    std::string compound;
+    for (const auto &l : left) {
+        for (const auto &r : right) {
+            compound.assign(l.adjacent);
+            compound += candidate;
+            compound += r.adjacent;
+            const bool joined = !l.adjacent.empty() || !r.adjacent.empty();
+            if (joined && model.index(compound) == model.unknown()) {
+                continue;
+            }
+            words = l.remaining;
+            words.push_back(compound);
+            words.insert(words.end(), r.remaining.begin(), r.remaining.end());
+            // Prefer ordinary word boundaries unless a known compound across
+            // the cursor (e.g. 走吧、一把) makes the whole sequence more likely.
+            best = std::max(best, model.wordsScore(model.nullState(), words) - (joined ? 0.8f : 0.0f));
+        }
+    }
+    return best;
 }
 
 void promote(const libime::LanguageModel &model, const Neighbors &context,
              size_t segmentEnd, rime::CandidateList &words) {
-    const auto left = neighborWords(model, context.left);
-    const auto right = neighborWords(model, context.right);
-    size_t best = 0;
-    float bestScore = 0.8f;  // Require a clear gain before changing dictionary order.
+    const auto left = contextCuts(model, context.left, true);
+    const auto right = contextCuts(model, context.right, false);
+    const float baseline = model.wordsScore(model.nullState(), left.front().remaining) +
+                           model.wordsScore(model.nullState(), right.front().remaining);
+    float best = std::numeric_limits<float>::lowest(), runnerUp = best, gain = 0;
+    size_t index = 0;
+    bool firstIsExact = false;
+    Tokens seen;
     for (size_t i = 0; i < words.size(); ++i) {
-        const auto &text = words[i]->text();
-        if (words[i]->end() != segmentEnd || text.empty() || !isHan(fcitx::utf8::getChar(text)) ||
-            model.index(text) == model.unknown()) {
+        const auto &word = words[i];
+        const auto &text = word->text();
+        const auto &type = rime::Candidate::GetGenuineCandidate(word)->type();
+        // Table translators also supply predictive aliases that consume all the
+        // keystrokes. Only the phonetically matched candidates can win here.
+        if (word->end() != segmentEnd || (type != "phrase" && type != "user_phrase" && type != "sentence") ||
+            text.empty() || !isHan(fcitx::utf8::getChar(text)) || model.index(text) == model.unknown() ||
+            std::find(seen.begin(), seen.end(), text) != seen.end()) {
             continue;
         }
-        ScoredWord candidate{text, model.singleWordScore(text), true};
-        float before = 0, after = 0;
-        for (auto word : left) {
-            before = std::max(before, association(model, word, candidate));
-        }
-        for (auto word : right) {
-            after = std::max(after, association(model, candidate, word));
-        }
-        float score = before + after - 0.035f * i;
-        if (score > bestScore) {
-            best = i;
-            bestScore = score;
+        seen.emplace_back(text);
+        firstIsExact |= i == 0;
+        const float raw = contextualScore(model, left, text, right);
+        const float unigram = model.singleWordScore(text);
+        // Calibrate across candidates of different frequency without making a
+        // rare word win just because its relative lift is large.
+        const float score = raw - 0.20f * unigram - 0.07f * i;
+        if (score > best) {
+            runnerUp = best;
+            best = score;
+            gain = raw - baseline - unigram;
+            index = i;
+        } else {
+            runnerUp = std::max(runnerUp, score);
         }
     }
-    if (best > 1) {
-        std::rotate(words.begin() + 1, words.begin() + best, words.begin() + best + 1);
+    if (!index || gain < 0.45f) {
+        return;
     }
+    // Swap the leading pair only for an unambiguous, same-length reading.
+    // Entries coming from deeper in the dictionary get the suggestion slot.
+    const bool replaceFirst = index == 1 && firstIsExact && best - runnerUp >= 0.25f &&
+            fcitx::utf8::length(words.front()->text()) == fcitx::utf8::length(words[index]->text());
+    std::rotate(words.begin() + (replaceFirst ? 0 : 1), words.begin() + index, words.begin() + index + 1);
 }
 
 class LuneSuggestions : public rime::Filter {
@@ -246,6 +293,7 @@ const fcitx::SurroundingText *LuneInputScope::surrounding() {
 }
 
 void registerLuneSuggestions() {
+    registerLuneTypedWords();
     rime::Registry::instance().Register("lune_suggestions", new rime::Component<LuneSuggestions>);
 }
 

@@ -58,6 +58,17 @@ SCALAR = {"hints": "lune/spelling_hints", "symbols": "lune/symbol_candidates",
 ARROW_BINDINGS = {"Left": "previous_candidate", "Right": "next_candidate",
                   "KP_Left": "previous_candidate", "KP_Right": "next_candidate"}
 SELECTOR = "selector/linear/bindings/"
+PUNCTUATION = {"slash": "/", "backslash": "\\"}
+ENGLISH_PUNCTUATION = {"english_slash": "LuneEnglishSlash", "english_backslash": "LuneEnglishBackslash"}
+
+
+def punctuation_value(schema, key):
+    value = schema.get("punctuator", {}).get("half_shape", {}).get(key)
+    if isinstance(value, dict):
+        value = value.get("commit")
+    if value in ("/", "\\", "、"):
+        return value
+    return "menu" if isinstance(value, list) else "custom"
 
 
 def read_yaml(path):
@@ -119,6 +130,7 @@ class Settings:
         rime = self.controller.GetConfig(PREFIX + "rime")[0]
         classic = self.controller.GetConfig(PREFIX + "classicui")[0]
         self.integration = "LuneRawOnShift" in rime
+        self.english_punctuation = all(option in rime for option in ENGLISH_PUNCTUATION.values())
         self.animation = "CandidateResizeDuration" in classic
         self.schema = schema = read_yaml(SCHEMA)
         patch = preferences()["patch"]
@@ -134,6 +146,8 @@ class Settings:
             "count": int(active(SCALAR["count"], patch, schema, 9)),
             "quality": float(active(SCALAR["quality"], patch, schema, -1.2)),
             "apostrophe": active("speller/delimiter", patch, schema, "' ").startswith("'"),
+            **{name: punctuation_value(schema, key) for name, key in PUNCTUATION.items()},
+            **{name: str(rime.get(option, "Original")) for name, option in ENGLISH_PUNCTUATION.items()},
             **{name: all(rule in rules for rule in pair) for name, pair in FUZZY.items()},
             "font": str(classic["Font"]),
             "duration": int(classic.get("CandidateResizeDuration", 0)),
@@ -146,7 +160,7 @@ class Settings:
         self.controller.SetConfig(PREFIX + addon, config)
 
     def save(self, updates):
-        changes = updates.keys() - {"raw", "font", "duration"}
+        changes = updates.keys() - {"raw", "font", "duration"} - ENGLISH_PUNCTUATION.keys()
         if changes:
             doc = preferences()
             patch = doc["patch"]
@@ -158,6 +172,15 @@ class Settings:
                     patch[SELECTOR + key] = action if updates["candidate_arrows"] else "noop"
             if "apostrophe" in changes:
                 patch["speller/delimiter"] = "' " if updates["apostrophe"] else " '"
+            for name in changes & PUNCTUATION.keys():
+                key, choice = PUNCTUATION[name], updates[name]
+                if choice == "custom":
+                    continue
+                value = ["、", key, "／", "÷"] if key == "/" else ["、", key, "＼"]
+                if choice != "menu":
+                    value = choice
+                for shape in ("half_shape", "full_shape"):
+                    patch.setdefault(f"punctuator/{shape}/+", {})[key] = value
             fuzzy_changes = changes & FUZZY.keys()
             if fuzzy_changes:
                 rules = fuzzy_rules(active("speller/algebra", patch, schema, []))
@@ -175,8 +198,11 @@ class Settings:
                             tables.remove(table)
                 patch["engine/translators"] = tables
             write_preferences(doc)
+        rime_options = {option: updates[name] for name, option in ENGLISH_PUNCTUATION.items() if name in updates}
         if "raw" in updates:
-            self.set_config("rime", {"LuneRawOnShift": updates["raw"]})
+            rime_options["LuneRawOnShift"] = updates["raw"]
+        if rime_options:
+            self.set_config("rime", rime_options)
         classic = {key: updates[name] for name, key in (("font", "Font"), ("duration", "CandidateResizeDuration"))
                    if name in updates}
         if classic:
@@ -224,6 +250,32 @@ class Window(Gtk.ApplicationWindow):
                     settings.suggestions)
         self.toggle("apostrophe", "用单引号分隔音节", "开启时显示 shu'ru'fa，关闭时使用空格。")
 
+        self.page("标点")
+        for name, key in PUNCTUATION.items():
+            combo = Gtk.ComboBoxText()
+            combo.append(key, f"直接输入 {key}")
+            other = "\\" if key == "/" else "/"
+            combo.append(other, f"直接输入 {other}")
+            combo.append("、", "直接输入顿号 、")
+            combo.append("menu", "显示符号候选")
+            current = settings.values[name]
+            if current == "custom":
+                combo.append("custom", "现有自定义映射")
+            combo.set_active_id(current)
+            self.control(name, f"中文模式的 {key} 键", "可直接上屏，也可显示符号候选。", combo,
+                         combo.get_active_id, "changed")
+        for name, key in PUNCTUATION.items():
+            field = "english_" + name
+            other = "\\" if key == "/" else "/"
+            combo = Gtk.ComboBoxText()
+            combo.append("Original", f"按原键输入 {key}")
+            combo.append("Reverse", f"直接输入 {other}")
+            combo.append("Comma", "直接输入顿号 、")
+            combo.set_active_id(settings.values[field])
+            hint = "用于 Lune 的英文模式。" if settings.english_punctuation else "需要新版 Lune 输入集成。"
+            self.control(field, f"英文模式的 {key} 键", hint, combo, combo.get_active_id, "changed",
+                         settings.english_punctuation)
+
         self.page("模糊音")
         for title, pairs in FUZZY_GROUPS.items():
             label = Gtk.Label(xalign=0)
@@ -248,6 +300,9 @@ class Window(Gtk.ApplicationWindow):
                   0, 250, 1, settings.animation)
 
         self.page("词库")
+        manager = Gtk.Button(label="管理词库…")
+        manager.connect("clicked", self.manage_packs)
+        self.row("扩展词库", "启停地名、游戏和网络热词，也可以导入自己的词表。", manager)
         self.toggle("english", "英文候选", "输入拼音时同时匹配英文单词。")
         self.spin("quality", "英文候选权重", "数值越低，越优先显示中文。", -5, 5, 0.1)
         self.toggle("mixed", "中英混输", "例如输入 wifimima 可候选「Wi-Fi密码」。")
@@ -311,6 +366,15 @@ class Window(Gtk.ApplicationWindow):
         except (OSError, ValueError, KeyError, yaml.YAMLError, dbus.DBusException) as err:
             self.status.set_text(f"应用失败，可重试。{err}")
         self.refresh()
+
+    def manage_packs(self, *_):
+        from runpy import run_path
+        try:
+            manage = run_path(str(Path(__file__).with_name("lune_lexicons.py")))["manage"]
+            if manage(self, DATA, lambda: self.settings.set_config("rime/deploy", {})):
+                self.status.set_text("词库已保存，已请求 Rime 重新部署。")
+        except (OSError, ValueError, KeyError, yaml.YAMLError, dbus.DBusException) as err:
+            self.status.set_text(f"词库管理失败。{err}")
 
     def update_terms(self, *_):
         script = str(Path.home() / ".local/bin/update-rime-it-dict")

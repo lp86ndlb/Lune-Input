@@ -31,3 +31,7 @@ xvfb-run -a dbus-run-session -- sh -eu -c '
     trap "kill $daemon 2>/dev/null || true; wait $daemon 2>/dev/null || true" EXIT
     /usr/bin/python3 "$1/tests/$2.py" || { tail -15 "$HOME/fcitx.log"; exit 1; }
 ' test "$root" "$suite"
+
+if [ "$suite" = input-session ]; then
+    /usr/bin/python3 "$root/tests/typed_words.py" "$data"
+fi
