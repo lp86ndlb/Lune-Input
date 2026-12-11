@@ -237,8 +237,10 @@ def check():
         # Pasted quantities and separate commits provide the same time unit.
         for previous in ("十分", "三十七分", "半分", "5分", "一秒"):
             assert contextual("zhong", previous, "")[0] == "钟", (previous, candidates)
+            assert "钟" in contextual("zh", previous, "")[:2], (previous, candidates)
         assert contextual("zhongyao", "十分", "")[0] == "重要"
         assert contextual("zhongguo", "十分", "")[0] == "中国"
+        assert "钟" not in contextual("zh", "充分", "")[:2]
 
         for raw, previous, continuation, expected in (
             ("jiqi", "机器", "xue", "学习"), ("tianqi", "天气", "qing", "晴朗"),

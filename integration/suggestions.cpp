@@ -384,7 +384,6 @@ public:
         return nullptr;
     }
 
-private:
     rime::an<rime::Candidate> candidate(const std::string &word, std::string_view reading,
                                           const rime::Segment &seg, const rime::CandidateList &words,
                                           bool includeLearned = false) {
@@ -397,6 +396,7 @@ private:
         return phrase(word, reading, seg, words.front()->preedit(), includeLearned);
     }
 
+private:
     void prepare() {
         prepared_ = true;
         auto *dictionaries = rime::Dictionary::Require("dictionary");
@@ -597,7 +597,10 @@ public:
         auto selection = context_ && segment.start == 0 ? LuneInputScope::confirmedSelection(observed) : std::string_view{};
         auto *model = selection.empty() && context.left.empty() && context.right.empty() ? nullptr : chineseModel();
         const bool personal = !selection.empty() && context.right.empty() && lunePersonalEnabled(engine_->schema(), ctx);
-        const bool timeUnit = context.right.empty() && ctx->input() == "zhong" && endsInTimeQuantity(observed);
+        constexpr std::string_view timeReading = "zhong";
+        const auto &typed = ctx->input();
+        const bool timeUnit = context.right.empty() && typed.size() >= 2 &&
+            timeReading.substr(0, typed.size()) == typed && endsInTimeQuantity(observed);
         if (!symbols && !model && !personal && !timeUnit) {
             return source;
         }
@@ -638,17 +641,15 @@ public:
         if (!suggested) suggested = contextual;
         rime::an<rime::Candidate> unit;
         if (timeUnit) {
-            auto clock = std::find_if(words.begin(), words.end(), [&](const auto &word) {
-                return word->end() == segment.end && word->text() == "钟";
-            });
-            if (clock != words.end()) {
-                unit = *clock;
-                if (words.front()->end() == segment.end && fcitx::utf8::length(words.front()->text()) == 1) {
-                    // zhong is a fully typed single syllable. A number followed
-                    // by 分/秒 supplies stronger evidence than its isolated frequency.
+            unit = next_.candidate("钟", timeReading, segment, words);
+            if (unit) {
+                auto clock = std::find(words.begin(), words.end(), unit);
+                if (typed == timeReading && clock != words.end() && words.front()->end() == segment.end &&
+                    fcitx::utf8::length(words.front()->text()) == 1) {
                     std::rotate(words.begin(), clock, clock + 1);
                 } else {
-                    suggested = *clock;
+                    // Leave the native first choice available while the syllable is incomplete.
+                    suggested = unit;
                 }
                 extension.reset();
             }
