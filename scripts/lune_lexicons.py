@@ -1,4 +1,5 @@
 """Manage Rime vocabulary tables without altering the shared Luna user database."""
+from contextlib import contextmanager
 from dataclasses import dataclass
 import fcntl
 from hashlib import sha256
@@ -43,6 +44,39 @@ def header(stream):
 
 def document(metadata):
     return "---\n" + yaml.safe_dump(metadata, allow_unicode=True, sort_keys=False) + "...\n"
+
+
+@contextmanager
+def catalog_lock(folder):
+    folder.mkdir(parents=True, exist_ok=True)
+    with (folder / ".lune-lexicons.lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        yield
+
+
+def upgraded_index(distribution, index):
+    """Enable packs introduced after the last install, keeping the user's previous choices."""
+    shipped_index = distribution / INDEX
+    if not index.is_file():
+        return shipped_index.read_bytes()
+    with shipped_index.open(encoding="utf-8") as f:
+        shipped = header(f)
+    with index.open(encoding="utf-8") as f:
+        user = header(f)
+        body = f.read()
+    installed = int(user.get("lune_catalog_revision", 1))
+    revision = int(shipped["lune_catalog_revision"])
+    if installed >= revision:
+        return index.read_bytes()
+    for name in shipped["import_tables"]:
+        if not name.startswith(BUILTIN) or name in user["import_tables"]:
+            continue
+        with (distribution / "packs" / (name + ".dict.yaml")).open(encoding="utf-8") as f:
+            introduced = int(header(f).get("lune_added_in", 1))
+        if installed < introduced <= revision:
+            user["import_tables"].append(name)
+    user["lune_catalog_revision"] = revision
+    return (document(user) + body).encode("utf-8")
 
 
 def read_packs(folder):
@@ -165,14 +199,14 @@ def atomic_text(file, value):
 
 def save_packs(folder, initial, packs):
     """Publish new tables before the single atomic change to their import list."""
-    with (folder / ".lune-lexicons.lock").open("a") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
+    with catalog_lock(folder):
         current = read_packs(folder)
         if current != initial:
             raise ValueError("词库已在其他窗口修改，请重新打开词库管理。")
         index = folder / INDEX
         with index.open(encoding="utf-8") as f:
             meta = header(f)
+            body = f.read()
         # Preserve any external tables the user has added to this wrapper by hand.
         tables = [name for name in meta["import_tables"]
                   if name not in current or (name in packs and packs[name].enabled)]
@@ -183,7 +217,7 @@ def save_packs(folder, initial, packs):
                 tables.append(key)
         if tables != meta["import_tables"]:
             meta["import_tables"] = tables
-            atomic_text(index, document(meta))
+            atomic_text(index, document(meta) + body)
         for key in initial.keys() - packs.keys():
             if initial[key].imported:
                 (folder / (key + ".dict.yaml")).unlink(missing_ok=True)

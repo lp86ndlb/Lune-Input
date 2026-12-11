@@ -8,6 +8,7 @@ import re
 import shutil
 import subprocess
 import tempfile
+from lune_lexicons import INDEX, catalog_lock, upgraded_index
 
 ROOT = Path(__file__).resolve().parents[1]
 HOME = Path.home()
@@ -25,6 +26,11 @@ def install():
     parser.add_argument("--upgrade-integration", action="store_true",
                         help="add or update the integration on an existing Lune installation")
     args = parser.parse_args()
+    with catalog_lock(DATA / "fcitx5/rime"):
+        install_files(args, parser)
+
+
+def install_files(args, parser):
     fcitx = DATA / "fcitx5"
     files = {}
 
@@ -55,9 +61,8 @@ def install():
     include("rime", "lune_dictionary.yaml", schema_path.parent)
     for pack in (ROOT / "rime/packs").glob("lune_pack_*.dict.yaml"):
         files[schema_path.parent / pack.name] = pack
-    index = schema_path.parent / "lune_lexicon.dict.yaml"
-    if not index.exists():
-        files[index] = ROOT / "rime" / index.name
+    index = schema_path.parent / INDEX
+    files[index] = upgraded_index(ROOT / "rime", index)
     original = schema_path if schema_path.exists() else Path("/usr/share/rime-data") / schema_name
     schema = original.read_text()
     navigation = "lune_navigation:/patch?"
@@ -137,6 +142,10 @@ def install():
                 handle.write(data)
                 handle.flush()
                 tmp.chmod(0o755 if dest.name == "update-rime-it-dict" else 0o644)
+                if dest == index and dest.is_file():
+                    # Rime's source timestamp has one-second precision.
+                    stamp = max(tmp.stat().st_mtime, int(dest.stat().st_mtime) + 1)
+                    os.utime(tmp, (stamp, stamp))
                 tmp.replace(dest)
             finally:
                 tmp.unlink(missing_ok=True)

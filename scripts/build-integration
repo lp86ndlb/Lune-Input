@@ -103,6 +103,16 @@ def main():
                  '-DFCITX_GETTEXT_DOMAIN="fcitx5-rime"', '-DFCITX_INSTALL_LOCALEDIR="/usr/share/locale"',
                  *[f"-I{p}" for p in includes]]
 
+        # Use the Ubuntu dictionaries at build time; never collect user vocabulary.
+        generator = work / "prediction-index"
+        subprocess.run(["g++", *flags, ROOT / "scripts/data/prediction-index.cpp",
+                        "-l:libIMECore.so.0", "-l:libFcitx5Utils.so.2", "-o", generator], check=True)
+        readings = work / "pinyin.txt"
+        subprocess.run(["libime_pinyindict", "-d", "/usr/share/libime/sc.dict", readings], check=True)
+        with readings.open("rb") as word_list, (work / "prediction_readings.inc").open("wb") as index:
+            subprocess.run([generator, "/usr/lib/x86_64-linux-gnu/libime/zh_CN.lm"],
+                           stdin=word_list, stdout=index, check=True)
+
         def compile_file(src):
             obj = work / (src.stem + ".o")
             subprocess.run(["g++", *flags, "-c", src, "-o", obj], check=True)
@@ -111,11 +121,13 @@ def main():
         with ThreadPoolExecutor(max_workers=min(3, os.cpu_count() or 1)) as pool:
             objects = list(pool.map(compile_file, [*sorted((source / "src").glob("*.cpp")),
                                                    ROOT / "integration/spelling.cpp", ROOT / "integration/caret.cpp",
-                                                   ROOT / "integration/typedwords.cpp", ROOT / "integration/suggestions.cpp", ROOT / "integration/desktopcontext.cpp"]))
+                                                   ROOT / "integration/typedwords.cpp", ROOT / "integration/singlechars.cpp",
+                                                   ROOT / "integration/personal.cpp", ROOT / "integration/suggestions.cpp",
+                                                   ROOT / "integration/desktopcontext.cpp"]))
         enhanced = work / "librime-lune.so"
         subprocess.run(["g++", "-shared", "-Wl,-z,defs", "-o", enhanced, *objects,
                         "-l:libFcitx5Core.so.7", "-l:libFcitx5Config.so.6", "-l:libFcitx5Utils.so.2",
-                        "-l:libglog.so.1", "-l:librime.so.1", "-l:libIMECore.so.0", "-lfmt"], check=True)
+                        "-l:libglog.so.1", "-l:librime.so.1", "-l:libIMECore.so.0", "-lsqlite3", "-lfmt"], check=True)
         selector = work / "librime-select.so"
         glib = shlex.split(subprocess.check_output(["pkg-config", "--cflags", "--libs", "glib-2.0"], text=True))
         subprocess.run(["cc", "-shared", "-fPIC", f'-DVENDOR_PATH="{VENDOR}"',

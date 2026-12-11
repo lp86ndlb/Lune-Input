@@ -1,0 +1,229 @@
+# Lune curated vocabulary
+---
+name: lune_pack_deep
+version: '1'
+sort: by_weight
+lune_added_in: 2
+lune_title: 深度学习
+lune_count: 220
+...
+深度学习	shen du xue xi
+深度神经网络	shen du shen jing wang luo
+前馈神经网络	qian kui shen jing wang luo
+全连接层	quan lian jie ceng
+隐藏层	yin cang ceng
+输出层	shu chu ceng
+嵌入层	qian ru ceng
+线性层	xian xing ceng
+卷积层	juan ji ceng
+池化层	chi hua ceng
+上采样层	shang cai yang ceng
+跳跃连接	tiao yue lian jie
+残差连接	can cha lian jie
+残差网络	can cha wang luo
+多层感知机	duo ceng gan zhi ji
+卷积神经网络	juan ji shen jing wang luo
+循环神经网络	xun huan shen jing wang luo
+长短期记忆网络	chang duan qi ji yi wang luo
+门控循环单元	men kong xun huan dan yuan
+双向循环神经网络	shuang xiang xun huan shen jing wang luo
+深度可分离卷积	shen du ke fen li juan ji
+空洞卷积	kong dong juan ji
+转置卷积	zhuan zhi juan ji
+一维卷积	yi wei juan ji
+二维卷积	er wei juan ji
+分组卷积	fen zu juan ji
+逐点卷积	zhu dian juan ji
+感受野	gan shou ye
+卷积核	juan ji he
+填充方式	tian chong fang shi
+最大池化	zui da chi hua
+平均池化	ping jun chi hua
+自适应池化	zi shi ying chi hua
+全局平均池化	quan ju ping jun chi hua
+特征通道	te zheng tong dao
+特征图	te zheng tu
+激活函数	ji huo han shu
+整流线性单元	zheng liu xian xing dan yuan
+反向传播	fan xiang chuan bo
+自动微分	zi dong wei fen
+计算图	ji suan tu
+链式法则	lian shi fa ze
+梯度下降	ti du xia jiang
+随机梯度下降	sui ji ti du xia jiang
+小批量梯度下降	xiao pi liang ti du xia jiang
+自适应学习率	zi shi ying xue xi lv
+动量法	dong liang fa
+权重衰减	quan zhong shuai jian
+梯度裁剪	ti du cai jian
+梯度累积	ti du lei ji
+梯度消失	ti du xiao shi
+梯度爆炸	ti du bao zha
+参数初始化	can shu chu shi hua
+权重初始化	quan zhong chu shi hua
+学习率调度	xue xi lv diao du
+余弦退火	yu xian tui huo
+学习率预热	xue xi lv yu re
+早停法	zao ting fa
+随机失活	sui ji shi huo
+批归一化	pi gui yi hua
+层归一化	ceng gui yi hua
+组归一化	zu gui yi hua
+实例归一化	shi li gui yi hua
+均方根归一化	jun fang gen gui yi hua
+注意力机制	zhu yi li ji zhi
+自注意力机制	zi zhu yi li ji zhi
+自注意力	zi zhu yi li
+多头注意力	duo tou zhu yi li
+交叉注意力	jiao cha zhu yi li
+因果注意力	yin guo zhu yi li
+缩放点积注意力	suo fang dian ji zhu yi li
+注意力掩码	zhu yi li yan ma
+注意力权重	zhu yi li quan zhong
+注意力头	zhu yi li tou
+位置编码	wei zhi bian ma
+旋转位置编码	xuan zhuan wei zhi bian ma
+相对位置编码	xiang dui wei zhi bian ma
+编码器	bian ma qi
+解码器	jie ma qi
+编码器解码器架构	bian ma qi jie ma qi jia gou
+自回归模型	zi hui gui mo xing
+非自回归模型	fei zi hui gui mo xing
+语言模型	yu yan mo xing
+大语言模型	da yu yan mo xing
+视觉语言模型	shi jue yu yan mo xing
+扩散模型	kuo san mo xing
+去噪扩散	qu zao kuo san
+概率扩散模型	gai lv kuo san mo xing
+潜空间扩散	qian kong jian kuo san
+扩散步数	kuo san bu shu
+噪声调度	zao sheng diao du
+变分自编码器	bian fen zi bian ma qi
+自动编码器	zi dong bian ma qi
+生成对抗网络	sheng cheng dui kang wang luo
+生成器	sheng cheng qi
+判别器	pan bie qi
+重参数化技巧	chong can shu hua ji qiao
+交叉熵损失	jiao cha shang sun shi
+二元交叉熵	er yuan jiao cha shang
+对比损失	dui bi sun shi
+三元组损失	san yuan zu sun shi
+焦点损失	jiao dian sun shi
+掩码语言模型	yan ma yu yan mo xing
+自回归生成	zi hui gui sheng cheng
+下一个词元预测	xia yi ge ci yuan yu ce
+遮蔽建模	zhe bi jian mo
+词元化	ci yuan hua
+分词器	fen ci qi
+子词编码	zi ci bian ma
+字节对编码	zi jie dui bian ma
+词表大小	ci biao da xiao
+上下文窗口	shang xia wen chuang kou
+温度采样	wen du cai yang
+核采样	he cai yang
+集束搜索	ji shu sou suo
+贪婪解码	tan lan jie ma
+推测解码	tui ce jie ma
+键值缓存	jian zhi huan cun
+量化感知训练	liang hua gan zhi xun lian
+训练后量化	xun lian hou liang hua
+权重量化	quan zhong liang hua
+混合精度训练	hun he jing du xun lian
+梯度检查点	ti du jian cha dian
+激活重计算	ji huo chong ji suan
+张量并行	zhang liang bing xing
+流水线并行	liu shui xian bing xing
+数据并行	shu ju bing xing
+模型并行	mo xing bing xing
+分布式训练	fen bu shi xun lian
+低秩适配	di zhi shi pei
+混合专家模型	hun he zhuan jia mo xing
+路由网络	lu you wang luo
+专家并行	zhuan jia bing xing
+可训练参数	ke xun lian can shu
+冻结参数	dong jie can shu
+参数共享	can shu gong xiang
+指令对齐	zhi ling dui qi
+知识迁移	zhi shi qian yi
+灾难性遗忘	zai nan xing yi wang
+目标检测	mu biao jian ce
+语义分割	yu yi fen ge
+实例分割	shi li fen ge
+全景分割	quan jing fen ge
+三维重建	san wei chong jian
+物体检测	wu ti jian ce
+关键点检测	guan jian dian jian ce
+姿态估计	zi tai gu ji
+深度估计	shen du gu ji
+单目深度估计	dan mu shen du gu ji
+光流估计	guang liu gu ji
+目标跟踪	mu biao gen zong
+图像配准	tu xiang pei zhun
+特征金字塔	te zheng jin zi ta
+锚框	mao kuang
+先验框	xian yan kuang
+交并比	jiao bing bi
+非极大值抑制	fei ji da zhi yi zhi
+边界框回归	bian jie kuang hui gui
+语音识别	yu yin shi bie
+语音合成	yu yin he cheng
+声学模型	sheng xue mo xing
+端到端模型	duan dao duan mo xing
+图神经网络	tu shen jing wang luo
+图卷积网络	tu juan ji wang luo
+图注意力网络	tu zhu yi li wang luo
+消息传递	xiao xi chuan di
+孪生网络	luan sheng wang luo
+视觉变换器	shi jue bian huan qi
+掩码自编码器	yan ma zi bian ma qi
+数据加载器	shu ju jia zai qi
+小批量训练	xiao pi liang xun lian
+推理引擎	tui li yin qing
+模型部署	mo xing bu shu
+推理延迟	tui li yan chi
+吞吐量基准	tun tu liang ji zhun
+梯度反传	ti du fan chuan
+梯度范数	ti du fan shu
+梯度缩放	ti du suo fang
+动态损失缩放	dong tai sun shi suo fang
+梯度检查点技术	ti du jian cha dian ji shu
+神经网络架构搜索	shen jing wang luo jia gou sou suo
+视觉基础模型	shi jue ji chu mo xing
+视觉语言动作模型	shi jue yu yan dong zuo mo xing
+去噪自编码器	qu zao zi bian ma qi
+流匹配	liu pi pei
+一致性模型	yi zhi xing mo xing
+潜变量模型	qian bian liang mo xing
+归一化流	gui yi hua liu
+扩散策略	kuo san ce lve
+条件扩散模型	tiao jian kuo san mo xing
+采样步数	cai yang bu shu
+时间嵌入	shi jian qian ru
+文本编码器	wen ben bian ma qi
+图像编码器	tu xiang bian ma qi
+视觉编码器	shi jue bian ma qi
+多层注意力	duo ceng zhu yi li
+稀疏注意力	xi shu zhu yi li
+滑动窗口注意力	hua dong chuang kou zhu yi li
+分组查询注意力	fen zu cha xun zhu yi li
+多查询注意力	duo cha xun zhu yi li
+教师模型	jiao shi mo xing
+学生模型	xue sheng mo xing
+软标签	ruan biao qian
+对比预训练	dui bi yu xun lian
+指令数据	zhi ling shu ju
+偏好数据	pian hao shu ju
+预训练语料	yu xun lian yu liao
+长上下文	zhang shang xia wen
+多轮对话	duo lun dui hua
+采样温度	cai yang wen du
+模型剪枝	mo xing jian zhi
+结构化剪枝	jie gou hua jian zhi
+非结构化剪枝	fei jie gou hua jian zhi
+矩阵低秩分解	ju zhen di zhi fen jie
+低精度推理	di jing du tui li
+权重共享	quan zhong gong xiang
+梯度同步	ti du tong bu
+混合并行	hun he bing xing
+梯度通信	ti du tong xin
+分布式优化器	fen bu shi you hua qi

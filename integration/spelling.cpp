@@ -178,6 +178,12 @@ public:
         if (corrected.empty()) {
             return source;
         }
+        // An imported table may already put the proposed spelling first.
+        // Preserve both its normal commit action and the next native choice.
+        auto first = source->Peek();
+        if (!first || first->text() == corrected) {
+            return source;
+        }
         auto hint = rime::New<rime::SimpleCandidate>(candidateType, 0, raw.size(),
             corrected, "〔纠错〕");
         return rime::New<WithSpellingHint>(std::move(source), std::move(hint));

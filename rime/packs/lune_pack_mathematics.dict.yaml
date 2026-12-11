@@ -1,0 +1,271 @@
+# Lune curated vocabulary
+---
+name: lune_pack_mathematics
+version: '1'
+sort: by_weight
+lune_added_in: 2
+lune_title: 数学与统计
+lune_count: 262
+...
+线性代数	xian xing dai shu
+抽象代数	chou xiang dai shu
+高等代数	gao deng dai shu
+解析几何	jie xi ji he
+微分几何	wei fen ji he
+代数几何	dai shu ji he
+点集拓扑	dian ji tuo pu
+泛函分析	fan han fen xi
+数学分析	shu xue fen xi
+实变函数	shi bian han shu
+复变函数	fu bian han shu
+傅里叶分析	fu li ye fen xi
+数值分析	shu zhi fen xi
+运筹学	yun chou xue
+离散数学	li san shu xue
+数理逻辑	shu li luo ji
+数论	shu lun
+组合数学	zu he shu xue
+概率论	gai lv lun
+数理统计	shu li tong ji
+随机过程	sui ji guo cheng
+随机微分方程	sui ji wei fen fang cheng
+偏微分方程	pian wei fen fang cheng
+常微分方程	chang wei fen fang cheng
+变分法	bian fen fa
+凸优化	tu you hua
+数值优化	shu zhi you hua
+最优控制	zui you kong zhi
+向量空间	xiang liang kong jian
+线性映射	xian xing ying she
+双线性型	shuang xian xing xing
+线性相关	xian xing xiang guan
+线性无关	xian xing wu guan
+正交基	zheng jiao ji
+标准正交基	biao zhun zheng jiao ji
+内积空间	nei ji kong jian
+希尔伯特空间	xi er bo te kong jian
+巴拿赫空间	ba na he kong jian
+对偶空间	dui ou kong jian
+子空间	zi kong jian
+商空间	shang kong jian
+张量积	zhang liang ji
+矩阵乘积	ju zhen cheng ji
+矩阵范数	ju zhen fan shu
+矩阵分解	ju zhen fen jie
+正交矩阵	zheng jiao ju zhen
+正定矩阵	zheng ding ju zhen
+半正定矩阵	ban zheng ding ju zhen
+对称矩阵	dui chen ju zhen
+稀疏矩阵	xi shu ju zhen
+投影矩阵	tou ying ju zhen
+特征值	te zheng zhi
+特征向量	te zheng xiang liang
+特征子空间	te zheng zi kong jian
+特征值分解	te zheng zhi fen jie
+谱分解	pu fen jie
+谱半径	pu ban jing
+条件数	tiao jian shu
+矩阵秩	ju zhen zhi
+满秩矩阵	man zhi ju zhen
+伴随矩阵	ban sui ju zhen
+广义逆矩阵	guang yi ni ju zhen
+低秩近似	di zhi jin si
+矩阵迹	ju zhen ji
+行列式	hang lie shi
+线性方程组	xian xing fang cheng zu
+最小二乘解	zui xiao er cheng jie
+正规方程	zheng gui fang cheng
+正交化	zheng jiao hua
+施密特正交化	shi mi te zheng jiao hua
+对角化	dui jiao hua
+对角占优	dui jiao zhan you
+极限点	ji xian dian
+连续映射	lian xu ying she
+一致连续	yi zhi lian xu
+一致收敛	yi zhi shou lian
+点态收敛	dian tai shou lian
+可微性	ke wei xing
+方向导数	fang xiang dao shu
+偏导数	pian dao shu
+全微分	quan wei fen
+高阶导数	gao jie dao shu
+梯度向量	ti du xiang liang
+海森矩阵	hai sen ju zhen
+哈达玛积	ha da ma ji
+泰勒展开	tai lei zhan kai
+泰勒余项	tai lei yu xiang
+拉格朗日中值定理	la ge lang ri zhong zhi ding li
+柯西中值定理	ke xi zhong zhi ding li
+隐函数定理	yin han shu ding li
+反函数定理	fan han shu ding li
+黎曼积分	li man ji fen
+勒贝格积分	lei bei ge ji fen
+重积分	chong ji fen
+曲线积分	qu xian ji fen
+曲面积分	qu mian ji fen
+散度定理	san du ding li
+斯托克斯公式	si tuo ke si gong shi
+格林公式	ge lin gong shi
+楔积	xie ji
+流形	liu xing
+切空间	qie kong jian
+余切空间	yu qie kong jian
+李代数	li dai shu
+基本群	ji ben qun
+同胚映射	tong pei ying she
+同构映射	tong gou ying she
+紧致性	jin zhi xing
+连通性	lian tong xing
+开集	kai ji
+闭集	bi ji
+戴德金分割	dai de jin fen ge
+不动点定理	bu dong dian ding li
+傅里叶级数	fu li ye ji shu
+傅里叶变换	fu li ye bian huan
+拉普拉斯变换	la pu la si bian huan
+小波变换	xiao bo bian huan
+卷积定理	juan ji ding li
+格林函数	ge lin han shu
+特征线法	te zheng xian fa
+初值问题	chu zhi wen ti
+边值问题	bian zhi wen ti
+有限差分法	you xian cha fen fa
+有限元法	you xian yuan fa
+有限体积法	you xian ti ji fa
+龙格库塔法	long ge ku ta fa
+欧拉法	ou la fa
+稳定性分析	wen ding xing fen xi
+收敛阶	shou lian jie
+截断误差	jie duan wu cha
+舍入误差	she ru wu cha
+凸集	tu ji
+凸函数	tu han shu
+强凸性	qiang tu xing
+次梯度	ci ti du
+拉格朗日乘子	la ge lang ri cheng zi
+拉格朗日对偶	la ge lang ri dui ou
+对偶问题	dui ou wen ti
+对偶间隙	dui ou jian xi
+可行域	ke xing yu
+可行解	ke xing jie
+最优性条件	zui you xing tiao jian
+一阶必要条件	yi jie bi yao tiao jian
+二阶充分条件	er jie chong fen tiao jian
+约束优化	yue shu you hua
+无约束优化	wu yue shu you hua
+线性规划	xian xing gui hua
+整数规划	zheng shu gui hua
+二次规划	er ci gui hua
+半定规划	ban ding gui hua
+单纯形法	dan chun xing fa
+内点法	nei dian fa
+梯度法	ti du fa
+牛顿法	niu dun fa
+拟牛顿法	ni niu dun fa
+共轭梯度法	gong e ti du fa
+坐标下降法	zuo biao xia jiang fa
+近端梯度法	jin duan ti du fa
+投影梯度法	tou ying ti du fa
+交替方向乘子法	jiao ti fang xiang cheng zi fa
+信赖域方法	xin lai yu fang fa
+线搜索	xian sou suo
+迭代收敛	die dai shou lian
+样本空间	yang ben kong jian
+概率测度	gai lv ce du
+随机变量	sui ji bian liang
+概率密度	gai lv mi du
+概率质量函数	gai lv zhi liang han shu
+条件概率	tiao jian gai lv
+贝叶斯定理	bei ye si ding li
+全概率公式	quan gai lv gong shi
+联合分布	lian he fen bu
+边缘分布	bian yuan fen bu
+条件分布	tiao jian fen bu
+先验分布	xian yan fen bu
+后验分布	hou yan fen bu
+共轭先验	gong e xian yan
+正态分布	zheng tai fen bu
+高斯分布	gao si fen bu
+伯努利分布	bo nu li fen bu
+二项分布	er xiang fen bu
+泊松分布	bo song fen bu
+指数分布	zhi shu fen bu
+伽马分布	ga ma fen bu
+贝塔分布	bei ta fen bu
+多项分布	duo xiang fen bu
+多元正态分布	duo yuan zheng tai fen bu
+大数定律	da shu ding lv
+中心极限定理	zhong xin ji xian ding li
+点估计	dian gu ji
+区间估计	qu jian gu ji
+无偏估计	wu pian gu ji
+极大似然估计	ji da shi ran gu ji
+最大后验估计	zui da hou yan gu ji
+置信区间	zhi xin qu jian
+假设检验	jia she jian yan
+似然比检验	shi ran bi jian yan
+显著性水平	xian zhu xing shui ping
+效应量	xiao ying liang
+统计功效	tong ji gong xiao
+协方差矩阵	xie fang cha ju zhen
+相关系数	xiang guan xi shu
+蒙特卡洛积分	meng te ka luo ji fen
+马尔可夫链	ma er ke fu lian
+蒙特卡洛采样	meng te ka luo cai yang
+平稳分布	ping wen fen bu
+遍历性	bian li xing
+布朗运动	bu lang yun dong
+泊松过程	bo song guo cheng
+随机游走	sui ji you zou
+鞅收敛	yang shou lian
+参数检验	can shu jian yan
+非参数检验	fei can shu jian yan
+删失数据	shan shi shu ju
+生存分析	sheng cun fen xi
+分位数回归	fen wei shu hui gui
+克罗内克积	ke luo nei ke ji
+弗罗贝尼乌斯范数	fu luo bei ni wu si fan shu
+瑞利商	rui li shang
+二次型	er ci xing
+矩阵条件数	ju zhen tiao jian shu
+满列秩	man lie zhi
+满行秩	man hang zhi
+稀疏分解	xi shu fen jie
+乔列斯基分解	qiao lie si ji fen jie
+格拉姆矩阵	ge la mu ju zhen
+对称正定矩阵	dui chen zheng ding ju zhen
+极分解	ji fen jie
+舒尔补	shu er bu
+张量分解	zhang liang fen jie
+标量场	biao liang chang
+向量场	xiang liang chang
+散度	san du
+旋度	xuan du
+曲率	qu lv
+张量场	zhang liang chang
+指数映射	zhi shu ying she
+对数映射	dui shu ying she
+矩阵指数	ju zhen zhi shu
+矩阵对数	ju zhen dui shu
+李括号	li kuo hao
+测地线	ce di xian
+测地距离	ce di ju li
+雅可比行列式	ya ke bi hang lie shi
+域扩张	yu kuo zhang
+同态映射	tong tai ying she
+特征多项式	te zheng duo xiang shi
+傅里叶逆变换	fu li ye ni bian huan
+离散余弦变换	li san yu xian bian huan
+快速傅里叶变换	kuai su fu li ye bian huan
+广义线性模型	guang yi xian xing mo xing
+广义加性模型	guang yi jia xing mo xing
+生存函数	sheng cun han shu
+风险函数	feng xian han shu
+偏相关系数	pian xiang guan xi shu
+决定系数	jue ding xi shu
+协方差分析	xie fang cha fen xi
+方差分析	fang cha fen xi
+多重共线性	duo zhong gong xian xing
+正交试验设计	zheng jiao shi yan she ji
+广义矩估计	guang yi ju gu ji
+充分统计量	chong fen tong ji liang

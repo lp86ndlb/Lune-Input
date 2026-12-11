@@ -5,7 +5,8 @@ root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 case "${1:-}" in
     "") suite=input-session ;;
     --browser) suite=browser-context ;;
-    *) echo 'Usage: tests/check-input [--browser]' >&2; exit 2 ;;
+    --rewrite) suite=rewrite-clients ;;
+    *) echo 'Usage: tests/check-input [--browser|--rewrite]' >&2; exit 2 ;;
 esac
 fixture=$(mktemp -d)
 trap 'rm -rf "$fixture"' EXIT
@@ -17,12 +18,14 @@ unset DBUS_SESSION_BUS_ADDRESS WAYLAND_DISPLAY IBUS_ADDRESS FCITX_CONFIG_HOME FC
 mkdir -m700 "$XDG_RUNTIME_DIR"
 "$root/scripts/install" --with-integration
 data="$XDG_DATA_HOME/fcitx5/rime"
-if [ "$suite" = browser-context ]; then
+if [ "$suite" != input-session ]; then
     touch "$fixture/lune-private-x11-test"
-    # Keep dictionary ranks identical across both contexts and both settings.
-    printf 'patch:\n  translator/enable_user_dict: false\n' > "$data/lune_preferences.yaml"
     export GTK_IM_MODULE=fcitx XMODIFIERS=@im=fcitx
     unset NO_AT_BRIDGE
+fi
+if [ "$suite" = browser-context ]; then
+    # Keep dictionary ranks identical across both contexts and both settings.
+    printf 'patch:\n  translator/enable_user_dict: false\n' > "$data/lune_preferences.yaml"
 fi
 rime_deployer --build "$data" /usr/share/rime-data "$data/build"
 xvfb-run -a dbus-run-session -- sh -eu -c '
@@ -34,4 +37,5 @@ xvfb-run -a dbus-run-session -- sh -eu -c '
 
 if [ "$suite" = input-session ]; then
     /usr/bin/python3 "$root/tests/typed_words.py" "$data"
+    /usr/bin/python3 "$root/tests/single_chars.py" "$data"
 fi

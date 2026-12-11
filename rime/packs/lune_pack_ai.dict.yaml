@@ -1,0 +1,187 @@
+# Lune curated vocabulary
+---
+name: lune_pack_ai
+version: '1'
+sort: by_weight
+lune_added_in: 2
+lune_title: 人工智能与机器学习
+lune_count: 178
+...
+人工智能	ren gong zhi neng
+机器学习	ji qi xue xi
+监督学习	jian du xue xi
+无监督学习	wu jian du xue xi
+半监督学习	ban jian du xue xi
+自监督学习	zi jian du xue xi
+弱监督学习	ruo jian du xue xi
+主动学习	zhu dong xue xi
+增量学习	zeng liang xue xi
+在线学习	zai xian xue xi
+迁移学习	qian yi xue xi
+多任务学习	duo ren wu xue xi
+元学习	yuan xue xi
+小样本学习	xiao yang ben xue xi
+零样本学习	ling yang ben xue xi
+对比学习	dui bi xue xi
+表征学习	biao zheng xue xi
+流形学习	liu xing xue xi
+集成学习	ji cheng xue xi
+联邦学习	lian bang xue xi
+持续学习	chi xu xue xi
+终身学习	zhong shen xue xi
+统计学习	tong ji xue xi
+生成学习	sheng cheng xue xi
+判别模型	pan bie mo xing
+生成模型	sheng cheng mo xing
+贝叶斯分类器	bei ye si fen lei qi
+朴素贝叶斯	pu su bei ye si
+高斯判别分析	gao si pan bie fen xi
+线性判别分析	xian xing pan bie fen xi
+逻辑回归	luo ji hui gui
+岭回归	ling hui gui
+弹性网络	tan xing wang luo
+套索回归	tao suo hui gui
+支持向量机	zhi chi xiang liang ji
+支持向量回归	zhi chi xiang liang hui gui
+核技巧	he ji qiao
+核函数	he han shu
+径向基函数	jing xiang ji han shu
+核主成分分析	he zhu cheng fen fen xi
+决策树	jue ce shu
+随机森林	sui ji sen lin
+梯度提升	ti du ti sheng
+梯度提升树	ti du ti sheng shu
+极端随机树	ji duan sui ji shu
+集成模型	ji cheng mo xing
+自助聚合	zi zhu ju he
+信息增益	xin xi zeng yi
+增益率	zeng yi lv
+基尼指数	ji ni zhi shu
+剪枝策略	jian zhi ce lve
+最近邻算法	zui jin lin suan fa
+最近邻搜索	zui jin lin sou suo
+密度聚类	mi du ju lei
+层次聚类	ceng ci ju lei
+谱聚类	pu ju lei
+均值聚类	jun zhi ju lei
+高斯混合模型	gao si hun he mo xing
+期望最大化算法	qi wang zui da hua suan fa
+线性回归	xian xing hui gui
+贝叶斯优化	bei ye si you hua
+高斯过程回归	gao si guo cheng hui gui
+主成分分析	zhu cheng fen fen xi
+奇异值分解	qi yi zhi fen jie
+非负矩阵分解	fei fu ju zhen fen jie
+独立成分分析	du li cheng fen fen xi
+因子分析	yin zi fen xi
+降维方法	jiang wei fang fa
+数据聚类	shu ju ju lei
+异常检测	yi chang jian ce
+离群点检测	li qun dian jian ce
+分布外检测	fen bu wai jian ce
+新颖性检测	xin ying xing jian ce
+训练样本	xun lian yang ben
+测试样本	ce shi yang ben
+验证集	yan zheng ji
+测试集	ce shi ji
+训练集	xun lian ji
+数据泄漏	shu ju xie lou
+数据划分	shu ju hua fen
+分层抽样	fen ceng chou yang
+交叉验证	jiao cha yan zheng
+留一法	liu yi fa
+时间序列划分	shi jian xu lie hua fen
+数据预处理	shu ju yu chu li
+特征工程	te zheng gong cheng
+特征缩放	te zheng suo fang
+特征标准化	te zheng biao zhun hua
+特征归一化	te zheng gui yi hua
+独热编码	du re bian ma
+目标编码	mu biao bian ma
+缺失值插补	que shi zhi cha bu
+数据增强	shu ju zeng qiang
+标签平滑	biao qian ping hua
+标签噪声	biao qian zao sheng
+类别不平衡	lei bie bu ping heng
+过采样	guo cai yang
+欠采样	qian cai yang
+损失函数	sun shi han shu
+代价函数	dai jia han shu
+经验风险	jing yan feng xian
+结构风险	jie gou feng xian
+泛化误差	fan hua wu cha
+偏差方差分解	pian cha fang cha fen jie
+欠拟合	qian ni he
+过拟合	guo ni he
+正则化	zheng ze hua
+泛化能力	fan hua neng li
+超参数调优	chao can shu tiao you
+网格搜索	wang ge sou suo
+随机搜索	sui ji sou suo
+学习曲线	xue xi qu xian
+消融实验	xiao rong shi yan
+混淆矩阵	hun xiao ju zhen
+精确率	jing que lv
+召回率	zhao hui lv
+查准率	cha zhun lv
+查全率	cha quan lv
+真正例率	zhen zheng li lv
+假正例率	jia zheng li lv
+曲线下面积	qu xian xia mian ji
+平均精度	ping jun jing du
+平均绝对误差	ping jun jue dui wu cha
+均方根误差	jun fang gen wu cha
+对数损失	dui shu sun shi
+对数似然	dui shu shi ran
+概率校准	gai lv jiao zhun
+类别权重	lei bie quan zhong
+决策边界	jue ce bian jie
+决策阈值	jue ce yu zhi
+温度缩放	wen du suo fang
+自然语言处理	zi ran yu yan chu li
+中文分词	zhong wen fen ci
+词性标注	ci xing biao zhu
+命名实体识别	ming ming shi ti shi bie
+关系抽取	guan xi chou qu
+事件抽取	shi jian chou qu
+实体链接	shi ti lian jie
+知识图谱	zhi shi tu pu
+知识表示	zhi shi biao shi
+本体建模	ben ti jian mo
+知识推理	zhi shi tui li
+搜索树	sou suo shu
+启发式搜索	qi fa shi sou suo
+对抗搜索	dui kang sou suo
+约束满足	yue shu man zu
+自动规划	zi dong gui hua
+智能体	zhi neng ti
+感知机	gan zhi ji
+语义检索	yu yi jian suo
+稠密检索	chou mi jian suo
+稀疏检索	xi shu jian suo
+混合检索	hun he jian suo
+向量检索	xiang liang jian suo
+文本嵌入	wen ben qian ru
+句向量	ju xiang liang
+词嵌入	ci qian ru
+重排序	chong pai xu
+检索增强生成	jian suo zeng qiang sheng cheng
+上下文学习	shang xia wen xue xi
+指令微调	zhi ling wei tiao
+参数高效微调	can shu gao xiao wei tiao
+人类偏好对齐	ren lei pian hao dui qi
+思维链	si wei lian
+提示工程	ti shi gong cheng
+提示模板	ti shi mu ban
+多模态模型	duo mo tai mo xing
+跨模态对齐	kua mo tai dui qi
+模型蒸馏	mo xing zheng liu
+知识蒸馏	zhi shi zheng liu
+模型评估	mo xing ping gu
+模型校准	mo xing jiao zhun
+模型可解释性	mo xing ke jie shi xing
+特征重要性	te zheng zhong yao xing
+数据漂移	shu ju piao yi
+概念漂移	gai nian piao yi
+因果推断	yin guo tui duan
+反事实推断	fan shi shi tui duan

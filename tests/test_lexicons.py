@@ -8,7 +8,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
-from lune_lexicons import INDEX, header, import_pack, read_packs, save_packs
+from lune_lexicons import INDEX, document, header, import_pack, read_packs, save_packs, upgraded_index
 
 
 class LexiconTest(unittest.TestCase):
@@ -60,12 +60,44 @@ class LexiconTest(unittest.TestCase):
         self.assertEqual(read_packs(self.data), before)
         self.assertTrue(source.exists())
 
+    def test_technical_pronunciations(self):
+        for pack, term, code in (
+                ("robotics", "重投影误差", "chong tou ying wu cha"),
+                ("reinforcement", "近端策略优化", "jin duan ce lve you hua"),
+                ("mathematics", "概率测度", "gai lv ce du"),
+                ("mathematics", "泊松分布", "bo song fen bu"),
+                ("mechanical", "形位公差", "xing wei gong cha"),
+                ("mechanical", "弹塑性", "tan su xing")):
+            with self.subTest(term=term):
+                records = (self.data / f"lune_pack_{pack}.dict.yaml").read_text(encoding="utf-8").splitlines()
+                self.assertIn(f"{term}\t{code}", records)
+
     def test_rime_columns_and_index(self):
         file = self.root / "custom.dict.yaml"
         file.write_text("---\nname: custom\ncolumns: [code, text, weight]\n...\ntai kong\t太空\t32%\n")
         self.assertIn("太空\ttai kong\t32%", import_pack(file)[1].pending)
         with self.assertRaisesRegex(ValueError, "import_tables"):
             import_pack(self.data / INDEX)
+
+    def test_upgrade_enables_new_packs_once_and_keeps_existing_choices(self):
+        index = self.data / INDEX
+        custom_row = "人机触觉研究\tren ji chu jue yan jiu\n"
+        previous = {"name": "lune_lexicon", "version": "my-version",
+                    "import_tables": ["luna_pinyin", "lune_pack_places", "lune_import_personal"]}
+        index.write_text(document(previous) + custom_row, encoding="utf-8")
+        index.write_bytes(upgraded_index(ROOT / "rime", index))
+        with index.open(encoding="utf-8") as f:
+            updated = header(f)
+            self.assertEqual(f.read(), custom_row)
+        self.assertEqual(updated["version"], "my-version")
+        self.assertEqual(updated["import_tables"][:3], previous["import_tables"])
+        self.assertIn("lune_pack_robotics", updated["import_tables"])
+        self.assertNotIn("lune_pack_steam", updated["import_tables"])
+        loaded = read_packs(self.data)
+        disabled = replace(loaded["lune_pack_robotics"], enabled=False)
+        save_packs(self.data, loaded, {**loaded, "lune_pack_robotics": disabled})
+        self.assertTrue(index.read_text(encoding="utf-8").endswith(custom_row))
+        self.assertEqual(upgraded_index(ROOT / "rime", index), index.read_bytes())
 
 
 if __name__ == "__main__":

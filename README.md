@@ -100,10 +100,10 @@ sudo apt install build-essential pkg-config patch xz-utils binutils \
 
 | 分页 | 可调整的选项 |
 | --- | --- |
-| 输入 | 左右方向键选词、Shift 保留原文、第二候选纠错、符号候选、根据前后文联想、音节分隔符 |
+| 输入 | 左右方向键选词、Shift 保留原文、第二候选纠错、符号候选、根据前后文联想、学习个人连续选词习惯、音节分隔符 |
 | 标点 | 分别设置中、英文模式的正斜杠和反斜杠。两种模式都可选 `/`、`\` 或顿号，中文模式还可以显示符号候选。英文自定义映射需要输入集成。 |
 | 模糊音 | 分别勾选平翘舌音、前后鼻音及其他声母和韵母，共 14 组 |
-| 候选框 | 每页 1–9 项、候选字体及字重、右边框动画时长 |
+| 候选框 | 每页 1–9 项、页尾预留单字数（0–3）、候选字体及字重、右边框动画时长 |
 | 词库 | 管理内置和导入的词库、英文候选及权重、中英混输、专业词与长词补全、检查 IT 词库更新 |
 
 **输入集成**为托盘添加 **右键 → Lune Input → 配置…**，在中英文模式下都能打开，也提供 Shift 原文上屏和第二候选纠错。用方向键编辑时，光标到达拼音两端就会停住。适配 Ubuntu 24.04 amd64 的 `fcitx5-rime 5.1.4-2build2`。在仓库根目录执行以下命令，然后重启 Fcitx5。
@@ -111,7 +111,7 @@ sudo apt install build-essential pkg-config patch xz-utils binutils \
 ```bash
 sudo apt install build-essential pkg-config patch xz-utils fcitx5-modules-dev \
   libfcitx5core-dev libfcitx5config-dev libfcitx5utils-dev libglib2.0-dev \
-  librime-dev libgoogle-glog-dev libboost-dev libfmt-dev darts libmarisa-dev libimecore-dev libime-data-language-model
+  librime-dev libgoogle-glog-dev libboost-dev libfmt-dev darts libmarisa-dev libimecore-dev libime-bin libime-data libime-data-language-model libsqlite3-dev
 ./scripts/build-integration
 ./scripts/install --with-integration
 ```
@@ -120,11 +120,17 @@ sudo apt install build-essential pkg-config patch xz-utils fcitx5-modules-dev \
 
 「符号候选」和「根据前后文联想」在输入集成中默认开启，可以分别关闭。符号按完整拼写触发，支持手动分音。拼写与符号的对应关系见[符号词库](rime/lune_symbol_words.yaml)。
 
-在 **词库 → 管理词库** 可以单独勾选地名、Steam 游戏、反恐精英、原神、明日方舟、崩坏：星穹铁道和网络热词。各库收录精选名称、术语或常用表达。也可以导入 UTF-8 纯文本（每行一词）、TSV 或含具体词条的 Rime 字典。含英文或数字的词条需在第二列写上用空格分音的拼音，例如 `反恐精英2` 对应 `fan kong jing ying er`。移除导入词库时会保留原文件。
+在 **词库 → 管理词库** 可以按需启停内置词库。地名、游戏和网络热词之外，另有机器人、人工智能、强化学习、深度学习、数学与统计、自然科学、机械、自动化、计算机、人文和社会科学 11 个专业词库。例如 `daonakongzhi` 可输入「导纳控制」，`guangyiyoushiguji` 可输入「广义优势估计」。也可以导入 UTF-8 纯文本（每行一词）、TSV 或含具体词条的 Rime 字典。含英文或数字的词条需在第二列写上用空格分音的拼音，例如 `反恐精英2` 对应 `fan kong jing ying er`。移除导入词库时会保留原文件。
 
 前后文联想使用本机的 libime 中文语言模型，最多参考光标左右各四个相邻汉字。同样输入 `ba`，「太小了」后优先显示「吧」，在「请」和「门关上」之间优先显示「把」。选区按即将替换的位置计算。
 
-Lune 优先使用应用通过输入法接口传来的文字。Edge 等浏览器在 X11 下使用 GTK 输入接口时，可通过桌面的 AT-SPI 辅助功能接口补充上下文。Lune 在后台核对发送按键的进程，只读取其当前聚焦的可编辑字段。上下文随这次拼写结束而释放。密码框、敏感字段或无法提供上下文的应用沿用常规排序。关闭「根据前后文联想」会同时关闭两种来源。
+Lune 优先使用应用通过输入法接口传来的文字。Edge 等浏览器在 X11 下使用 GTK 输入接口时，可通过桌面的 AT-SPI 辅助功能接口补充上下文。Lune 在后台核对发送按键的进程，只读取其当前聚焦的可编辑字段。连续选词时，Lune 会核对上一词是否仍紧邻当前光标。密码框、敏感字段或无法提供上下文的应用沿用常规排序。关闭「根据前后文联想」会同时关闭两种来源。
+
+长词较多时，九候选默认在页末最多预留三个单字。选中一个单字后可以继续处理剩余拼音，逐段组成的新词沿用 Rime 的用户词频。在 **候选框 → 每页预留单字** 可调整数量，设为 0 可恢复原有分页。
+
+同一输入框里，选完「机器」时，候选框保持收起。继续打 `xue`，第一格可选「学」，第二格可直接选「学习」。已经输入「十分」再打 `zhong` 时，可直接按空格输入「钟」，打全 `zhongyao` 时仍可输入「重要」。
+
+**输入 → 学习个人连续选词习惯** 默认开启，配合「根据前后文联想」使用。Lune 在本机统计实际连续上屏的词对，在输入停顿后更新排序。选中的词与本次上下文预测吻合时会额外加分。用较短的拼音选中第一页第 1 或第 2 项，也会按节省的拼音字母比例加分。仅浏览或取消候选不会计入。同一位置删掉刚上屏的词并改选拼音相近或文字高度重合的词，会降低旧搭配权重、提高新搭配权重。只有能核实上屏、删除和重新提交这一整段操作时才计算改写。词对与读音保存在用户数据目录的 `fcitx5/lune/personal/word-pairs.sqlite3`。关闭开关即可暂停记录和使用这些搭配，以后可以重新启用。
 
 「第二候选提示拼音纠错」同时控制字母颠倒和误连按。颠倒字母支持单个音节。误连按支持连续拼音，一次检查一处重复字母，优先删去最少的字母，得到唯一可完整切分的拼写时才提示。`jinnian`（今年）和 `zhongguo`（中国）中相邻的相同字母各属两个音节，会按原拼写出词。第一格照常选用，每页只有一项时会隐藏纠错提示。
 

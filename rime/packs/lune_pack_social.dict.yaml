@@ -1,0 +1,213 @@
+# Lune curated vocabulary
+---
+name: lune_pack_social
+version: '1'
+sort: by_weight
+lune_added_in: 2
+lune_title: 社会科学与研究方法
+lune_count: 204
+...
+社会学	she hui xue
+人类学	ren lei xue
+民族学	min zu xue
+政治学	zheng zhi xue
+经济学	jing ji xue
+心理学	xin li xue
+教育学	jiao yu xue
+传播学	chuan bo xue
+管理学	guan li xue
+公共政策	gong gong zheng ce
+公共管理	gong gong guan li
+社会心理学	she hui xin li xue
+发展心理学	fa zhan xin li xue
+认知心理学	ren zhi xin li xue
+行为经济学	xing wei jing ji xue
+制度经济学	zhi du jing ji xue
+发展经济学	fa zhan jing ji xue
+劳动经济学	lao dong jing ji xue
+产业组织理论	chan ye zu zhi li lun
+公共经济学	gong gong jing ji xue
+计量经济学	ji liang jing ji xue
+社会人类学	she hui ren lei xue
+文化人类学	wen hua ren lei xue
+组织社会学	zu zhi she hui xue
+经济社会学	jing ji she hui xue
+城市社会学	cheng shi she hui xue
+农村社会学	nong cun she hui xue
+社会网络分析	she hui wang luo fen xi
+社会分层	she hui fen ceng
+社会流动	she hui liu dong
+社会资本	she hui zi ben
+人力资本	ren li zi ben
+文化资本	wen hua zi ben
+社会规范	she hui gui fan
+社会行动	she hui xing dong
+社会结构	she hui jie gou
+社会角色	she hui jue se
+角色冲突	jue se chong tu
+群体认同	qun ti ren tong
+族群认同	zu qun ren tong
+性别角色	xing bie jue se
+代际流动	dai ji liu dong
+社会嵌入	she hui qian ru
+社会化过程	she hui hua guo cheng
+社会支持	she hui zhi chi
+社会排斥	she hui pai chi
+社会凝聚力	she hui ning ju li
+社区治理	she qu zhi li
+基层治理	ji ceng zhi li
+协同治理	xie tong zhi li
+制度变迁	zhi du bian qian
+制度安排	zhi du an pai
+路径依赖	lu jing yi lai
+组织惯例	zu zhi guan li
+组织文化	zu zhi wen hua
+集体行动	ji ti xing dong
+公共产品	gong gong chan pin
+搭便车	da bian che
+囚徒困境	qiu tu kun jing
+委托代理问题	wei tuo dai li wen ti
+激励相容	ji li xiang rong
+信息不对称	xin xi bu dui cheng
+逆向选择	ni xiang xuan ze
+道德风险	dao de feng xian
+交易成本	jiao yi cheng ben
+机会成本	ji hui cheng ben
+沉没成本	chen mo cheng ben
+边际效用	bian ji xiao yong
+边际成本	bian ji cheng ben
+需求弹性	xu qiu tan xing
+价格弹性	jia ge tan xing
+比较优势	bi jiao you shi
+规模经济	gui mo jing ji
+范围经济	fan wei jing ji
+市场失灵	shi chang shi ling
+外部性	wai bu xing
+产权理论	chan quan li lun
+资源配置	zi yuan pei zhi
+货币政策	huo bi zheng ce
+财政政策	cai zheng zheng ce
+经济周期	jing ji zhou qi
+通货膨胀	tong huo peng zhang
+劳动参与率	lao dong can yu lv
+收入分配	shou ru fen pei
+基尼系数	ji ni xi shu
+消费者剩余	xiao fei zhe sheng yu
+生产者剩余	sheng chan zhe sheng yu
+供需均衡	gong xu jun heng
+均衡价格	jun heng jia ge
+博弈论	bo yi lun
+纳什均衡	na shen jun heng
+混合策略	hun he ce lve
+重复博弈	chong fu bo yi
+演化博弈	yan hua bo yi
+机制设计	ji zhi she ji
+政策评估	zheng ce ping gu
+政策执行	zheng ce zhi xing
+政策工具	zheng ce gong ju
+利益相关者	li yi xiang guan zhe
+议程设置	yi cheng she zhi
+公共参与	gong gong can yu
+政策反馈	zheng ce fan kui
+政治参与	zheng zhi can yu
+政治社会化	zheng zhi she hui hua
+比较政治	bi jiao zheng zhi
+国家能力	guo jia neng li
+官僚制	guan liao zhi
+权力分立	quan li fen li
+公民社会	gong min she hui
+社会运动	she hui yun dong
+公共领域	gong gong ling yu
+社会保障	she hui bao zhang
+福利制度	fu li zhi du
+城乡差距	cheng xiang cha ju
+人口转型	ren kou zhuan xing
+人口老龄化	ren kou lao ling hua
+迁移网络	qian yi wang luo
+经济地理	jing ji di li
+区域发展	qu yu fa zhan
+空间溢出	kong jian yi chu
+可持续发展	ke chi xu fa zhan
+环境治理	huan jing zhi li
+社会韧性	she hui ren xing
+风险感知	feng xian gan zhi
+危机传播	wei ji chuan bo
+框架理论	kuang jia li lun
+媒介素养	mei jie su yang
+传播效果	chuan bo xiao guo
+使用与满足	shi yong yu man zu
+沉默的螺旋	chen mo de luo xuan
+刻板印象	ke ban yin xiang
+认知失调	ren zhi shi tiao
+工作记忆	gong zuo ji yi
+执行功能	zhi xing gong neng
+内在动机	nei zai dong ji
+自我效能感	zi wo xiao neng gan
+归因理论	gui yin li lun
+从众行为	cong zhong xing wei
+群体极化	qun ti ji hua
+最近发展区	zui jin fa zhan qu
+认知负荷	ren zhi fu he
+元认知	yuan ren zhi
+支架式教学	zhi jia shi jiao xue
+形成性评价	xing cheng xing ping jia
+定性研究	ding xing yan jiu
+质性研究	zhi xing yan jiu
+量化研究	liang hua yan jiu
+混合研究方法	hun he yan jiu fang fa
+田野调查	tian ye diao cha
+参与观察	can yu guan cha
+民族志	min zu zhi
+深度访谈	shen du fang tan
+半结构化访谈	ban jie gou hua fang tan
+焦点小组	jiao dian xiao zu
+扎根理论	zha gen li lun
+开放编码	kai fang bian ma
+理论抽样	li lun chou yang
+理论饱和	li lun bao he
+案例研究	an li yan jiu
+比较研究	bi jiao yan jiu
+内容分析	nei rong fen xi
+文本分析	wen ben fen xi
+调查问卷	diao cha wen juan
+结构效度	jie gou xiao du
+内部效度	nei bu xiao du
+外部效度	wai bu xiao du
+测量信度	ce liang xin du
+操作化	cao zuo hua
+定类变量	ding lei bian liang
+定序变量	ding xu bian liang
+测量尺度	ce liang chi du
+李克特量表	li ke te liang biao
+滚雪球抽样	gun xue qiu chou yang
+整群抽样	zheng qun chou yang
+抽样框	chou yang kuang
+无应答偏差	wu ying da pian cha
+选择偏差	xuan ze pian cha
+混杂变量	hun za bian liang
+中介效应	zhong jie xiao ying
+调节效应	tiao jie xiao ying
+内生性	nei sheng xing
+外生性	wai sheng xing
+面板数据	mian ban shu ju
+截面数据	jie mian shu ju
+纵向研究	zong xiang yan jiu
+固定效应	gu ding xiao ying
+随机效应	sui ji xiao ying
+双重差分	shuang chong cha fen
+断点回归	duan dian hui gui
+倾向得分匹配	qing xiang de fen pi pei
+工具变量	gong ju bian liang
+自然实验	zi ran shi yan
+准实验	zhun shi yan
+平行趋势	ping xing qu shi
+安慰剂检验	an wei ji jian yan
+稳健性检验	wen jian xing jian yan
+异质性分析	yi zhi xing fen xi
+交互效应	jiao hu xiao ying
+聚类标准误	ju lei biao zhun wu
+合成控制法	he cheng kong zhi fa
+结构方程模型	jie gou fang cheng mo xing
+可重复性	ke chong fu xing
+研究伦理	yan jiu lun li
+知情同意	zhi qing tong yi

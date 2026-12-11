@@ -35,14 +35,15 @@ constexpr uint32_t webDocumentRole = 95;
 constexpr int32_t windowSize = 4;
 
 struct Span {
-    std::string left, right;
+    std::string left, right, field;
+    int32_t begin = -1, end = -1;
 };
 
 // All calls run off the input thread. Bound the whole lookup, including an
 // unresponsive application, and abandon it when the composition goes away.
 class Lookup {
 public:
-    explicit Lookup(std::weak_ptr<fcitx::SurroundingText> target) : target_(std::move(target)) {}
+    explicit Lookup(std::weak_ptr<LuneDesktopSnapshot> target) : target_(std::move(target)) {}
 
     template<typename... Args>
     Message call(Bus &bus, const std::string &owner, const std::string &path,
@@ -163,17 +164,20 @@ public:
                 std::swap(begin, end);
             }
         }
-        if (selections < 0 || selections > 1 || length <= 0 || begin < 0 || end > length || end < begin) {
+        if (selections < 0 || selections > 1 || length < 0 || begin < 0 || end > length || end < begin) {
             return {};
         }
         Span span;
+        span.field = owner + path;
+        span.begin = begin;
+        span.end = end;
         if (begin > 0) {
             call(bus, owner, path, textInterface, "GetText", std::max(0, begin - windowSize), begin) >> span.left;
         }
         if (end < length) {
             call(bus, owner, path, textInterface, "GetText", end, end + std::min(windowSize, length - end)) >> span.right;
         }
-        if ((span.left.empty() && span.right.empty()) || !focused() ||
+        if (!focused() ||
             fcitx::utf8::lengthValidated(span.left) > windowSize ||
             fcitx::utf8::lengthValidated(span.right) > windowSize) {
             return {};
@@ -182,7 +186,7 @@ public:
     }
 
 private:
-    std::weak_ptr<fcitx::SurroundingText> target_;
+    std::weak_ptr<LuneDesktopSnapshot> target_;
     Clock::time_point until_ = Clock::now() + std::chrono::milliseconds(320);
 };
 
@@ -219,7 +223,7 @@ std::optional<Span> readClient(const Lookup &lookup, const std::string &busAddre
 }
 } // namespace
 
-void LuneDesktopReader::request(fcitx::InputContext &input, std::weak_ptr<fcitx::SurroundingText> target,
+void LuneDesktopReader::request(fcitx::InputContext &input, std::weak_ptr<LuneDesktopSnapshot> target,
                                 std::function<void()> refresh) {
     auto *object = dynamic_cast<fcitx::dbus::ObjectVTableBase *>(&input);
     if (!object || !object->bus() || !object->currentMessage()) {
@@ -269,7 +273,10 @@ void LuneDesktopReader::run() {
                 dispatcher_.schedule([job = std::move(job), span = std::move(*span)] {
                     if (auto text = job.target.lock()) {
                         auto at = fcitx::utf8::length(span.left);
-                        text->setText(span.left + span.right, at, at);
+                        text->nearby.setText(span.left + span.right, at, at);
+                        text->field = span.field;
+                        text->begin = span.begin;
+                        text->end = span.end;
                         job.refresh();
                     }
                 });
@@ -278,4 +285,68 @@ void LuneDesktopReader::run() {
             // This client or its accessibility service may have exited.
         }
     }
+}
+
+namespace {
+// Keep at most four characters on the right to detect an edit at the same offset.
+std::string rightEdge(const fcitx::SurroundingText &text, unsigned offset) {
+    const char *first = fcitx_utf8_get_nth_char(text.text().data(), offset);
+    const char *end = text.text().data() + text.text().size();
+    const char *p = first;
+    for (int i = 0; i < windowSize && p < end; ++i) {
+        uint32_t ch;
+        p = fcitx::utf8::getNextChar(p, end, &ch);
+    }
+    return std::string(first, p);
+}
+}
+
+void LuneSelection::remember(std::string_view word, const fcitx::SurroundingText *native,
+                             const LuneDesktopSnapshot *desktop) {
+    *this = {};
+    if (word.empty() || word.size() > 64 || fcitx::utf8::lengthValidated(word) > 16) return;
+    const char *end = word.data() + word.size();
+    int length = 0;
+    for (auto p = word.data(); p < end; ++length) {
+        uint32_t ch;
+        p = fcitx::utf8::getNextChar(p, end, &ch);
+        if (!((ch >= 0x3400 && ch <= 0x4dbf) || (ch >= 0x4e00 && ch <= 0x9fff) ||
+              (ch >= 0x20000 && ch <= 0x323af))) return;
+    }
+    word_ = word;
+    if (native && native->isValid()) {
+        expected_ = std::min(native->cursor(), native->anchor()) + length;
+        right_ = rightEdge(*native, std::max(native->cursor(), native->anchor()));
+    } else if (desktop && desktop->begin >= 0) {
+        expected_ = desktop->begin + length;
+        field_ = desktop->field;
+        right_ = rightEdge(desktop->nearby, desktop->nearby.cursor());
+    } else {
+        // A subsequent matching suffix alone cannot establish the same field.
+        word_.clear();
+    }
+}
+
+std::string_view LuneSelection::confirm(const fcitx::SurroundingText *nearby, const LuneDesktopSnapshot *desktop) {
+    if (word_.empty() || !nearby || !nearby->isValid()) return {};
+    const unsigned at = nearby->cursor();
+    const bool isDesktop = desktop && &desktop->nearby == nearby;
+    const int position = isDesktop ? desktop->begin : static_cast<int>(at);
+    const char *caret = fcitx_utf8_get_nth_char(nearby->text().data(), at);
+    std::string_view prefix(nearby->text().data(), caret - nearby->text().data());
+    std::string_view suffix = word_;
+    // AT-SPI returns the nearest four characters; full selection identity
+    // comes from its field and absolute caret, not the truncated text alone.
+    if (isDesktop && !field_.empty() && suffix.size() > prefix.size()) {
+        suffix.remove_prefix(suffix.size() - prefix.size());
+    }
+    if (nearby->anchor() != at || (isDesktop && desktop->begin != desktop->end) ||
+        (expected_ >= 0 && (isDesktop != !field_.empty() || position != expected_ ||
+         (isDesktop && field_ != desktop->field) || right_ != rightEdge(*nearby, at))) ||
+        suffix.empty() || suffix.size() > prefix.size() ||
+        prefix.substr(prefix.size() - suffix.size()) != suffix) {
+        *this = {};
+        return {};
+    }
+    return word_;
 }

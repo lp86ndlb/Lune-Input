@@ -1,0 +1,245 @@
+# Lune curated vocabulary
+---
+name: lune_pack_science
+version: '1'
+sort: by_weight
+lune_added_in: 2
+lune_title: 自然科学
+lune_count: 236
+...
+理论物理	li lun wu li
+实验物理	shi yan wu li
+凝聚态物理	ning ju tai wu li
+统计物理	tong ji wu li
+量子物理	liang zi wu li
+固体物理	gu ti wu li
+粒子物理	li zi wu li
+等离子体物理	deng li zi ti wu li
+经典力学	jing dian li xue
+分析力学	fen xi li xue
+流体力学	liu ti li xue
+连续介质力学	lian xu jie zhi li xue
+弹性力学	tan xing li xue
+电动力学	dian dong li xue
+量子力学	liang zi li xue
+热力学	re li xue
+广义相对论	guang yi xiang dui lun
+狭义相对论	xia yi xiang dui lun
+哈密顿量	ha mi dun liang
+拉格朗日量	la ge lang ri liang
+哈密顿方程	ha mi dun fang cheng
+薛定谔方程	xue ding e fang cheng
+波函数	bo han shu
+量子叠加	liang zi die jia
+波粒二象性	bo li er xiang xing
+不确定性关系	bu que ding xing guan xi
+泡利不相容原理	pao li bu xiang rong yuan li
+量子态	liang zi tai
+量子纠缠	liang zi jiu chan
+本征态	ben zheng tai
+跃迁概率	yue qian gai lv
+势能面	shi neng mian
+基态能量	ji tai neng liang
+能带结构	neng dai jie gou
+费米能级	fei mi neng ji
+布里渊区	bu li yuan qu
+晶格常数	jing ge chang shu
+晶格振动	jing ge zhen dong
+能带间隙	neng dai jian xi
+声子	sheng zi
+色散关系	se san guan xi
+超导转变	chao dao zhuan bian
+临界温度	lin jie wen du
+玻色子	bo shai zi
+费米子	fei mi zi
+黑体辐射	hei ti fu she
+光电效应	guang dian xiao ying
+康普顿散射	kang pu dun san she
+拉曼散射	la man san she
+布拉格衍射	bu la ge yan she
+麦克斯韦方程组	mai ke si wei fang cheng zu
+电磁感应	dian ci gan ying
+磁通密度	ci tong mi du
+磁导率	ci dao lv
+介电常数	jie dian chang shu
+极化强度	ji hua qiang du
+电磁波谱	dian ci bo pu
+坡印廷矢量	po yin ting shi liang
+边界条件	bian jie tiao jian
+波导	bo dao
+光纤传感	guang xian chuan gan
+激光干涉	ji guang gan she
+干涉条纹	gan she tiao wen
+光谱分辨率	guang pu fen bian lv
+多普勒效应	duo pu le xiao ying
+衍射极限	yan she ji xian
+数值孔径	shu zhi kong jing
+斯涅尔定律	si nie er ding lv
+熵增原理	shang zeng yuan li
+热力学平衡	re li xue ping heng
+热传导	re chuan dao
+热对流	re dui liu
+热辐射	re fu she
+热扩散率	re kuo san lv
+比热容	bi re rong
+焓变	han bian
+吉布斯自由能	ji bu si zi you neng
+亥姆霍兹自由能	hai mu huo zi zi you neng
+玻尔兹曼分布	bo er zi man fen bu
+配分函数	pei fen han shu
+化学势	hua xue shi
+相变	xiang bian
+临界指数	lin jie zhi shu
+纳维斯托克斯方程	na wei si tuo ke si fang cheng
+雷诺数	lei nuo shu
+马赫数	ma he shu
+伯努利方程	bo nu li fang cheng
+边界层	bian jie ceng
+层流	ceng liu
+湍流	tuan liu
+涡量	wo liang
+湍动能	tuan dong neng
+粘性阻力	zhan xing zu li
+黏性系数	nian xing xi shu
+表面张力	biao mian zhang li
+毛细效应	mao xi xiao ying
+物理化学	wu li hua xue
+分析化学	fen xi hua xue
+有机化学	you ji hua xue
+无机化学	wu ji hua xue
+材料化学	cai liao hua xue
+化学动力学	hua xue dong li xue
+化学平衡	hua xue ping heng
+活化能	huo hua neng
+速率常数	su lv chang shu
+化学反应速率	hua xue fan ying su lv
+反应级数	fan ying ji shu
+氧化还原反应	yang hua hai yuan fan ying
+配位化合物	pei wei hua he wu
+共价键	gong jia jian
+离子键	li zi jian
+氢键	qing jian
+范德华力	fan de hua li
+晶体结构	jing ti jie gou
+晶胞	jing bao
+金相组织	jin xiang zu zhi
+位错密度	wei cuo mi du
+晶界	jing jie
+相图	xiang tu
+析出强化	xi chu qiang hua
+应力腐蚀	ying li fu shi
+电极电势	dian ji dian shi
+光电子能谱	guang dian zi neng pu
+拉曼光谱	la man guang pu
+红外光谱	hong wai guang pu
+核磁共振	he ci gong zhen
+质谱分析	zhi pu fen xi
+透射电子显微镜	tou she dian zi xian wei jing
+扫描电子显微镜	sao miao dian zi xian wei jing
+原子力显微镜	yuan zi li xian wei jing
+差示扫描量热法	cha shi sao miao liang re fa
+晶体缺陷	jing ti que xian
+衍射峰	yan she feng
+物相分析	wu xiang fen xi
+地球物理	di qiu wu li
+地球化学	di qiu hua xue
+地貌演化	di mao yan hua
+板块构造	ban kuai gou zao
+岩石圈	yan shi quan
+大气环流	da qi huan liu
+科里奥利效应	ke li ao li xiao ying
+大气边界层	da qi bian jie ceng
+能量平衡	neng liang ping heng
+遥感反演	yao gan fan yan
+光谱反射率	guang pu fan she lv
+时空分辨率	shi kong fen bian lv
+地理信息系统	di li xin xi xi tong
+卫星遥感	wei xing yao gan
+地震波	di zhen bo
+震源机制	zhen yuan ji zhi
+重力异常	zhong li yi chang
+海洋环流	hai yang huan liu
+盐跃层	yan yue ceng
+温跃层	wen yue ceng
+碳循环	tan xun huan
+水循环	shui xun huan
+生物地球化学循环	sheng wu di qiu hua xue xun huan
+生态系统	sheng tai xi tong
+生态位	sheng tai wei
+物种丰富度	wu zhong feng fu du
+群落演替	qun luo yan ti
+种群动态	zhong qun dong tai
+生物多样性	sheng wu duo yang xing
+景观生态学	jing guan sheng tai xue
+生态系统服务	sheng tai xi tong fu wu
+遗传漂变	yi chuan piao bian
+自然选择	zi ran xuan ze
+系统发育	xi tong fa yu
+分子演化	fen zi yan hua
+天体物理	tian ti wu li
+宇宙学	yu zhou xue
+恒星演化	heng xing yan hua
+恒星光谱	heng xing guang pu
+赫罗图	he luo tu
+星系团	xing xi tuan
+引力透镜	yin li tou jing
+引力红移	yin li hong yi
+引力波	yin li bo
+暗物质	an wu zhi
+暗能量	an neng liang
+宇宙微波背景	yu zhou wei bo bei jing
+红移量	hong yi liang
+哈勃常数	ha bo chang shu
+天文单位	tian wen dan wei
+秒差距	miao cha ju
+主序星	zhu xu xing
+白矮星	bai ai xing
+中子星	zhong zi xing
+黑洞视界	hei dong shi jie
+测量不确定度	ce liang bu que ding du
+系统误差	xi tong wu cha
+随机误差	sui ji wu cha
+标准不确定度	biao zhun bu que ding du
+合成不确定度	he cheng bu que ding du
+有效数字	you xiao shu zi
+误差传播	wu cha chuan bo
+量纲分析	liang gang fen xi
+计量溯源	ji liang su yuan
+校准曲线	jiao zhun qu xian
+对照实验	dui zhao shi yan
+盲法实验	mang fa shi yan
+重复性检验	chong fu xing jian yan
+电化学热力学	dian hua xue re li xue
+反应焓	fan ying han
+配平系数	pei ping xi shu
+电解质溶液	dian jie zhi rong ye
+相平衡	xiang ping heng
+吉布斯相律	ji bu si xiang lv
+蒸气压	zheng qi ya
+微观状态	wei guan zhuang tai
+统计系综	tong ji xi zong
+正则系综	zheng ze xi zong
+微正则系综	wei zheng ze xi zong
+巨正则系综	ju zheng ze xi zong
+理想气体状态方程	li xiang qi ti zhuang tai fang cheng
+光谱分析仪	guang pu fen xi yi
+分光光度计	fen guang guang du ji
+衍射光栅	yan she guang shan
+双缝干涉	shuang feng gan she
+偏振态	pian zhen tai
+偏振光	pian zhen guang
+光学薄膜	guang xue bo mo
+光学传递函数	guang xue chuan di han shu
+点扩散函数	dian kuo san han shu
+调制传递函数	tiao zhi chuan di han shu
+焦平面	jiao ping mian
+景深	jing shen
+消色差	xiao se cha
+光程差	guang cheng cha
+光束传播	guang shu chuan bo
+光子晶体	guang zi jing ti
+半导体能带	ban dao ti neng dai
+载流子浓度	zai liu zi nong du
+掺杂浓度	can za nong du
+霍尔效应	huo er xiao ying
+光伏效应	guang fu xiao ying

@@ -1,0 +1,176 @@
+# Lune curated vocabulary
+---
+name: lune_pack_automation
+version: '1'
+sort: by_weight
+lune_added_in: 2
+lune_title: 自动化与控制
+lune_count: 167
+...
+自动控制原理	zi dong kong zhi yuan li
+控制系统	kong zhi xi tong
+控制工程	kong zhi gong cheng
+现代控制理论	xian dai kong zhi li lun
+经典控制理论	jing dian kong zhi li lun
+最优控制理论	zui you kong zhi li lun
+鲁棒控制	lu bang kong zhi
+自适应控制	zi shi ying kong zhi
+滑模控制	hua mo kong zhi
+预测控制	yu ce kong zhi
+模型预测控制	mo xing yu ce kong zhi
+非线性模型预测控制	fei xian xing mo xing yu ce kong zhi
+线性二次型调节器	xian xing er ci xing tiao jie qi
+线性二次高斯控制	xian xing er ci gao si kong zhi
+状态反馈	zhuang tai fan kui
+输出反馈	shu chu fan kui
+负反馈	fu fan kui
+正反馈	zheng fan kui
+前馈控制	qian kui kong zhi
+串级控制	chuan ji kong zhi
+解耦控制	jie ou kong zhi
+分布式控制	fen bu shi kong zhi
+分层控制	fen ceng kong zhi
+数字控制	shu zi kong zhi
+离散控制系统	li san kong zhi xi tong
+连续控制系统	lian xu kong zhi xi tong
+时变系统	shi bian xi tong
+线性时不变系统	xian xing shi bu bian xi tong
+非线性系统	fei xian xing xi tong
+时滞系统	shi zhi xi tong
+混杂系统	hun za xi tong
+多输入多输出系统	duo shu ru duo shu chu xi tong
+单输入单输出系统	dan shu ru dan shu chu xi tong
+开环传递函数	kai huan chuan di han shu
+闭环传递函数	bi huan chuan di han shu
+环路增益	huan lu zeng yi
+静态增益	jing tai zeng yi
+传递函数	chuan di han shu
+状态空间模型	zhuang tai kong jian mo xing
+控制矩阵	kong zhi ju zhen
+输出矩阵	shu chu ju zhen
+能控性	neng kong xing
+能观性	neng guan xing
+可控性矩阵	ke kong xing ju zhen
+可观性矩阵	ke guan xing ju zhen
+极点配置	ji dian pei zhi
+特征根	te zheng gen
+零极点	ling ji dian
+主导极点	zhu dao ji dian
+零阶保持器	ling jie bao chi qi
+系统辨识	xi tong bian shi
+参数辨识	can shu bian shi
+非参数辨识	fei can shu bian shi
+阶跃响应	jie yue xiang ying
+脉冲响应	mai chong xiang ying
+单位阶跃	dan wei jie yue
+响应曲线	xiang ying qu xian
+根轨迹	gen gui ji
+频率响应	pin lv xiang ying
+伯德图	bo de tu
+奈奎斯特图	nai kui si te tu
+幅频特性	fu pin te xing
+相频特性	xiang pin te xing
+幅值裕度	fu zhi yu du
+相位裕度	xiang wei yu du
+增益裕度	zeng yi yu du
+闭环带宽	bi huan dai kuan
+稳态误差	wen tai wu cha
+超调量	chao tiao liang
+调节时间	tiao jie shi jian
+上升时间	shang sheng shi jian
+峰值时间	feng zhi shi jian
+瞬态响应	shun tai xiang ying
+稳态响应	wen tai xiang ying
+欠阻尼	qian zu ni
+临界阻尼	lin jie zu ni
+过阻尼	guo zu ni
+比例积分微分控制	bi li ji fen wei fen kong zhi
+比例增益	bi li zeng yi
+积分增益	ji fen zeng yi
+微分增益	wei fen zeng yi
+积分饱和	ji fen bao he
+抗积分饱和	kang ji fen bao he
+积分分离	ji fen fen li
+微分先行	wei fen xian xing
+死区补偿	si qu bu chang
+滞环控制	zhi huan kong zhi
+前馈补偿	qian kui bu chang
+扰动观测器	rao dong guan ce qi
+状态观测器	zhuang tai guan ce qi
+扩张状态观测器	kuo zhang zhuang tai guan ce qi
+龙伯格观测器	long bo ge guan ce qi
+扩展卡尔曼滤波	kuo zhan ka er man lv bo
+无迹卡尔曼滤波	wu ji ka er man lv bo
+卡尔曼滤波器	ka er man lv bo qi
+互补滤波	hu bu lv bo
+粒子滤波器	li zi lv bo qi
+低通滤波器	di tong lv bo qi
+陷波滤波器	xian bo lv bo qi
+滑动平均滤波	hua dong ping jun lv bo
+滤波时间常数	lv bo shi jian chang shu
+过程噪声	guo cheng zao sheng
+观测噪声	guan ce zao sheng
+协方差更新	xie fang cha geng xin
+观测残差	guan ce can cha
+李雅普诺夫稳定性	li ya pu nuo fu wen ding xing
+渐近稳定	jian jin wen ding
+指数稳定	zhi shu wen ding
+输入输出稳定性	shu ru shu chu wen ding xing
+李雅普诺夫函数	li ya pu nuo fu han shu
+稳定裕度	wen ding yu du
+约束处理	yue shu chu li
+预测时域	yu ce shi yu
+控制时域	kong zhi shi yu
+滚动优化	gun dong you hua
+终端代价	zhong duan dai jia
+终端约束	zhong duan yue shu
+状态约束	zhuang tai yue shu
+输入约束	shu ru yue shu
+响应滞后	xiang ying zhi hou
+可编程逻辑控制器	ke bian cheng luo ji kong zhi qi
+梯形图	ti xing tu
+功能块图	gong neng kuai tu
+结构化文本	jie gou hua wen ben
+顺序功能图	shun xu gong neng tu
+现场总线	xian chang zong xian
+工业以太网	gong ye yi tai wang
+分布式控制系统	fen bu shi kong zhi xi tong
+数据采集与监视控制	shu ju cai ji yu jian shi kong zhi
+人机界面	ren ji jie mian
+上位机	shang wei ji
+下位机	xia wei ji
+伺服驱动器	ci fu qu dong qi
+伺服电机	ci fu dian ji
+步进电机	bu jin dian ji
+直线电机	zhi xian dian ji
+编码器反馈	bian ma qi fan kui
+增量式编码器	zeng liang shi bian ma qi
+绝对式编码器	jue dui shi bian ma qi
+脉冲宽度调制	mai chong kuan du tiao zhi
+矢量控制	shi liang kong zhi
+磁场定向控制	ci chang ding xiang kong zhi
+电流环	dian liu huan
+速度环	su du huan
+位置环	wei zhi huan
+三环控制	san huan kong zhi
+数模转换	shu mo zhuan huan
+模数转换	mo shu zhuan huan
+采样周期	cai yang zhou qi
+采样频率	cai yang pin lv
+实时调度	shi shi diao du
+实时控制	shi shi kong zhi
+硬实时	ying shi shi
+软实时	ruan shi shi
+实时总线	shi shi zong xian
+硬件在环	ying jian zai huan
+软件在环	ruan jian zai huan
+在线调试	zai xian tiao shi
+自动化产线	zi dong hua chan xian
+联锁保护	lian suo bao hu
+故障诊断	gu zhang zhen duan
+软测量	ruan ce liang
+冗余设计	rong yu she ji
+现场设备	xian chang she bei
+工业通信	gong ye tong xin
+工业物联网	gong ye wu lian wang
+分布式输入输出	fen bu shi shu ru shu chu

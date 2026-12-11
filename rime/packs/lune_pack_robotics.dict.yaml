@@ -1,0 +1,326 @@
+# Lune curated vocabulary
+---
+name: lune_pack_robotics
+version: '1'
+sort: by_weight
+lune_added_in: 2
+lune_title: 机器人
+lune_count: 317
+...
+机器人学	ji qi ren xue
+工业机器人	gong ye ji qi ren
+协作机器人	xie zuo ji qi ren
+服务机器人	fu wu ji qi ren
+移动机器人	yi dong ji qi ren
+人形机器人	ren xing ji qi ren
+轮式机器人	lun shi ji qi ren
+足式机器人	zu shi ji qi ren
+四足机器人	si zu ji qi ren
+双足机器人	shuang zu ji qi ren
+并联机器人	bing lian ji qi ren
+串联机器人	chuan lian ji qi ren
+连续体机器人	lian xu ti ji qi ren
+柔性机器人	rou xing ji qi ren
+移动机械臂	yi dong ji xie bi
+空间机械臂	kong jian ji xie bi
+六轴机械臂	liu zhou ji xie bi
+冗余机械臂	rong yu ji xie bi
+机器人末端	ji qi ren mo duan
+末端执行器	mo duan zhi xing qi
+灵巧手	ling qiao shou
+平行夹爪	ping xing jia zhao
+真空吸盘	zhen kong xi pan
+腕部相机	wan bu xiang ji
+六维力传感器	liu wei li chuan gan qi
+关节编码器	guan jie bian ma qi
+机器人底盘	ji qi ren di pan
+差速底盘	cha su di pan
+全向底盘	quan xiang di pan
+麦克纳姆轮	mai ke na mu lun
+阿克曼转向	a ke man zhuan xiang
+正运动学	zheng yun dong xue
+逆运动学	ni yun dong xue
+正向运动学	zheng xiang yun dong xue
+逆向运动学	ni xiang yun dong xue
+运动学链	yun dong xue lian
+闭链机构	bi lian ji gou
+开链机构	kai lian ji gou
+连杆坐标系	lian gan zuo biao xi
+基坐标系	ji zuo biao xi
+工具坐标系	gong ju zuo biao xi
+工件坐标系	gong jian zuo biao xi
+关节坐标系	guan jie zuo biao xi
+世界坐标系	shi jie zuo biao xi
+相机坐标系	xiang ji zuo biao xi
+工具中心点	gong ju zhong xin dian
+位姿变换	wei zi bian huan
+坐标变换树	zuo biao bian huan shu
+刚体变换	gang ti bian huan
+齐次变换	qi ci bian huan
+齐次变换矩阵	qi ci bian huan ju zhen
+旋转矩阵	xuan zhuan ju zhen
+方向余弦矩阵	fang xiang yu xian ju zhen
+轴角表示	zhou jiao biao shi
+单位四元数	dan wei si yuan shu
+旋转向量	xuan zhuan xiang liang
+欧拉角	ou la jiao
+万向节锁	wan xiang jie suo
+李群李代数	li qun li dai shu
+刚体运动群	gang ti yun dong qun
+旋转群	xuan zhuan qun
+运动旋量	yun dong xuan liang
+螺旋理论	luo xuan li lun
+指数积公式	zhi shu ji gong shi
+伴随变换	ban sui bian huan
+位姿误差	wei zi wu cha
+姿态插值	zi tai cha zhi
+球面线性插值	qiu mian xian xing cha zhi
+雅可比矩阵	ya ke bi ju zhen
+几何雅可比	ji he ya ke bi
+解析雅可比	jie xi ya ke bi
+速度雅可比	su du ya ke bi
+雅可比转置	ya ke bi zhuan zhi
+雅可比伪逆	ya ke bi wei ni
+可操作度	ke cao zuo du
+零空间投影	ling kong jian tou ying
+冗余度解析	rong yu du jie xi
+奇异位形	qi yi wei xing
+奇异点规避	qi yi dian gui bi
+阻尼最小二乘法	zu ni zui xiao er cheng fa
+关节限位	guan jie xian wei
+拉格朗日动力学	la ge lang ri dong li xue
+牛顿欧拉法	niu dun ou la fa
+刚体动力学	gang ti dong li xue
+逆动力学	ni dong li xue
+正动力学	zheng dong li xue
+质量矩阵	zhi liang ju zhen
+惯性矩阵	guan xing ju zhen
+关节空间动力学	guan jie kong jian dong li xue
+操作空间动力学	cao zuo kong jian dong li xue
+科里奥利力	ke li ao li li
+科氏力	ke shi li
+离心力	li xin li
+重力补偿	zhong li bu chang
+动力学辨识	dong li xue bian shi
+末端负载辨识	mo duan fu zai bian shi
+关节力矩	guan jie li ju
+前馈力矩	qian kui li ju
+关节空间	guan jie kong jian
+操作空间	cao zuo kong jian
+笛卡尔空间	di ka er kong jian
+关节插补	guan jie cha bu
+直线插补	zhi xian cha bu
+圆弧插补	yuan hu cha bu
+五次多项式插值	wu ci duo xiang shi cha zhi
+时间最优轨迹	shi jian zui you gui ji
+轨迹规划	gui ji gui hua
+运动规划	yun dong gui hua
+路径规划	lu jing gui hua
+轨迹平滑	gui ji ping hua
+轨迹跟踪	gui ji gen zong
+速度规划	su du gui hua
+加加速度	jia jia su du
+速度缩放	su du suo fang
+碰撞检测	peng zhuang jian ce
+自碰撞检测	zi peng zhuang jian ce
+连续碰撞检测	lian xu peng zhuang jian ce
+安全距离	an quan ju li
+障碍物膨胀	zhang ai wu peng zhang
+构型空间	gou xing kong jian
+快速扩展随机树	kuai su kuo zhan sui ji shu
+概率路线图	gai lv lu xian tu
+人工势场	ren gong shi chang
+人工势场法	ren gong shi chang fa
+动态窗口法	dong tai chuang kou fa
+弹性带算法	tan xing dai suan fa
+快速探索随机树	kuai su tan suo sui ji shu
+局部路径规划	ju bu lu jing gui hua
+全局路径规划	quan ju lu jing gui hua
+力位混合控制	li wei hun he kong zhi
+阻抗控制	zu kang kong zhi
+导纳控制	dao na kong zhi
+操作空间控制	cao zuo kong jian kong zhi
+零力控制	ling li kong zhi
+力矩控制	li ju kong zhi
+柔顺控制	rou shun kong zhi
+柔顺装配	rou shun zhuang pei
+力反馈	li fan kui
+位置伺服	wei zhi ci fu
+视觉伺服	shi jue ci fu
+基于图像的视觉伺服	ji yu tu xiang de shi jue ci fu
+基于位置的视觉伺服	ji yu wei zhi de shi jue ci fu
+阻抗参数	zu kang can shu
+虚拟刚度	xu ni gang du
+虚拟阻尼	xu ni zu ni
+虚拟质量	xu ni zhi liang
+接触刚度	jie chu gang du
+接触力	jie chu li
+接触法向	jie chu fa xiang
+接触约束	jie chu yue shu
+接触雅可比	jie chu ya ke bi
+力矩限幅	li ju xian fu
+摩擦锥	mo ca zhui
+抓取力闭合	zhua qu li bi he
+抓取位姿	zhua qu wei zi
+抓取规划	zhua qu gui hua
+灵巧操作	ling qiao cao zuo
+双臂协同	shuang bi xie tong
+双臂操作	shuang bi cao zuo
+轴孔装配	zhou kong zhuang pei
+插孔装配	cha kong zhuang pei
+螺旋搜索	luo xuan sou suo
+力引导插入	li yin dao cha ru
+手眼标定	shou yan biao ding
+眼在手上	yan zai shou shang
+眼在手外	yan zai shou wai
+相机外参	xiang ji wai can
+手眼变换	shou yan bian huan
+外参标定	wai can biao ding
+末端法兰	mo duan fa lan
+基座标定	ji zuo biao ding
+工具标定	gong ju biao ding
+重投影误差	chong tou ying wu cha
+点云配准	dian yun pei zhun
+迭代最近点算法	die dai zui jin dian suan fa
+点到面配准	dian dao mian pei zhun
+点到点配准	dian dao dian pei zhun
+点云下采样	dian yun xia cai yang
+体素网格	ti su wang ge
+法向量估计	fa xiang liang gu ji
+平面分割	ping mian fen ge
+深度相机	shen du xiang ji
+深度图	shen du tu
+深度对齐	shen du dui qi
+结构光	jie gou guang
+双目视觉	shuang mu shi jue
+视差图	shi cha tu
+立体匹配	li ti pi pei
+相机内参	xiang ji nei can
+同时定位与建图	tong shi ding wei yu jian tu
+即时定位与地图构建	ji shi ding wei yu di tu gou jian
+激光里程计	ji guang li cheng ji
+视觉里程计	shi jue li cheng ji
+视觉惯性里程计	shi jue guan xing li cheng ji
+轮式里程计	lun shi li cheng ji
+回环检测	hui huan jian ce
+闭环检测	bi huan jian ce
+位姿图优化	wei zi tu you hua
+因子图优化	yin zi tu you hua
+束调整	shu tiao zheng
+光束法平差	guang shu fa ping cha
+占据栅格	zhan ju zha ge
+栅格地图	zha ge di tu
+代价地图	dai jia di tu
+局部代价地图	ju bu dai jia di tu
+全局代价地图	quan ju dai jia di tu
+粒子滤波定位	li zi lv bo ding wei
+蒙特卡洛定位	meng te ka luo ding wei
+激光雷达	ji guang lei da
+惯性测量单元	guan xing ce liang dan yuan
+点云地图	dian yun di tu
+机器人操作系统	ji qi ren cao zuo xi tong
+机器人描述文件	ji qi ren miao shu wen jian
+机器人仿真	ji qi ren fang zhen
+运动规划框架	yun dong gui hua kuang jia
+关节状态	guan jie zhuang tai
+关节轨迹控制器	guan jie gui ji kong zhi qi
+轨迹控制器	gui ji kong zhi qi
+参数服务器	can shu fu wu qi
+消息同步	xiao xi tong bu
+时间戳对齐	shi jian chuo dui qi
+机器人工作空间	ji qi ren gong zuo kong jian
+可达工作空间	ke da gong zuo kong jian
+遥操作	yao cao zuo
+示教器	shi jiao qi
+拖动示教	tuo dong shi jiao
+力控示教	li kong shi jiao
+示教轨迹	shi jiao gui ji
+末端速度	mo duan su du
+六维力矩	liu wei li ju
+机器人标定	ji qi ren biao ding
+数字孪生	shu zi luan sheng
+仿真到现实	fang zhen dao xian shi
+质心轨迹	zhi xin gui ji
+零力矩点	ling li ju dian
+支撑多边形	zhi cheng duo bian xing
+步态规划	bu tai gui hua
+落足点规划	luo zu dian gui hua
+全身控制	quan shen kong zhi
+接触调度	jie chu diao du
+机器人动力学	ji qi ren dong li xue
+机器人运动学	ji qi ren yun dong xue
+机械臂运动学	ji xie bi yun dong xue
+运动学正解	yun dong xue zheng jie
+运动学逆解	yun dong xue ni jie
+解析逆解	jie xi ni jie
+数值逆解	shu zhi ni jie
+机械臂标定	ji xie bi biao ding
+机器人末端执行器	ji qi ren mo duan zhi xing qi
+腕部力矩传感器	wan bu li ju chuan gan qi
+六轴力传感器	liu zhou li chuan gan qi
+手腕力传感器	shou wan li chuan gan qi
+力矩传感器	li ju chuan gan qi
+力传感器去皮	li chuan gan qi qu pi
+力传感器标定	li chuan gan qi biao ding
+扭矩传感器	niu ju chuan gan qi
+力与力矩	li yu li ju
+控制周期	kong zhi zhou qi
+任务空间	ren wu kong jian
+任务空间控制	ren wu kong jian kong zhi
+任务优先级	ren wu you xian ji
+遥操作系统	yao cao zuo xi tong
+力觉感知	li jue gan zhi
+触觉感知	chu jue gan zhi
+视触觉融合	shi chu jue rong he
+阻抗匹配	zu kang pi pei
+顺应性控制	shun ying xing kong zhi
+被动柔顺	bei dong rou shun
+方向余弦	fang xiang yu xian
+腕部奇异点	wan bu qi yi dian
+关节奇异点	guan jie qi yi dian
+轴角转换	zhou jiao zhuan huan
+运动学参数	yun dong xue can shu
+连杆参数	lian gan can shu
+坐标标定	zuo biao biao ding
+外参矩阵	wai can ju zhen
+旋转平移变换	xuan zhuan ping yi bian huan
+双目标定	shuang mu biao ding
+畸变校正	ji bian jiao zheng
+径向畸变	jing xiang ji bian
+切向畸变	qie xiang ji bian
+点云滤波	dian yun lv bo
+统计离群点滤波	tong ji li qun dian lv bo
+体素下采样	ti su xia cai yang
+点云拼接	dian yun pin jie
+三维点云	san wei dian yun
+彩色点云	cai se dian yun
+机器人定位	ji qi ren ding wei
+移动操作机器人	yi dong cao zuo ji qi ren
+导纳控制器	dao na kong zhi qi
+逆运动学求解器	ni yun dong xue qiu jie qi
+控制器管理器	kong zhi qi guan li qi
+机器人运动规划	ji qi ren yun dong gui hua
+深度相机标定	shen du xiang ji biao ding
+工具中心点标定	gong ju zhong xin dian biao ding
+闭链运动学约束	bi lian yun dong xue yue shu
+位置姿态解耦	wei zhi zi tai jie ou
+末端位姿	mo duan wei zi
+目标位姿	mu biao wei zi
+力矩前馈	li ju qian kui
+奇异值阻尼	qi yi zhi zu ni
+状态估计器	zhuang tai gu ji qi
+路点跟踪	lu dian gen zong
+纯追踪算法	chun zhui zong suan fa
+运动基元	yun dong ji yuan
+动态运动基元	dong tai yun dong ji yuan
+概率运动基元	gai lv yun dong ji yuan
+手动引导	shou dong yin dao
+末端误差	mo duan wu cha
+力矩估计	li ju gu ji
+关节刚度	guan jie gang du
+末端刚度	mo duan gang du
+力传感器零偏	li chuan gan qi ling pian
+基座坐标系	ji zuo zuo biao xi
+刚体配准	gang ti pei zhun
+点对点配准	dian dui dian pei zhun
+刚体位姿	gang ti wei zi

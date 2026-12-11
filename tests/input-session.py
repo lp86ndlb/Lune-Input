@@ -234,6 +234,25 @@ def check():
             assert contextual(raw, left, right)[0] == desired, (left, raw, right, candidates)
         assert contextual("ba", "请。", "") == ordinary_ba
 
+        # Pasted quantities and separate commits provide the same time unit.
+        for previous in ("十分", "三十七分", "半分", "5分", "一秒"):
+            assert contextual("zhong", previous, "")[0] == "钟", (previous, candidates)
+        assert contextual("zhongyao", "十分", "")[0] == "重要"
+        assert contextual("zhongguo", "十分", "")[0] == "中国"
+
+        for raw, previous, continuation, expected in (
+            ("jiqi", "机器", "xue", "学习"), ("tianqi", "天气", "qing", "晴朗"),
+        ):
+            ctx.SetSurroundingText("", 0, 0)
+            before = type_word(raw)
+            assert key(ord(str(before.index(previous) + 1))) == [previous]
+            assert not panel()
+            ctx.SetSurroundingText(previous, len(previous), len(previous))
+            for letter in continuation:
+                key(ord(letter))
+            assert panel()[1] == expected, (previous, continuation, candidates)
+            assert key(ord("2")) == [expected]
+
         def ban(text, cursor, anchor=None):
             ctx.SetSurroundingText(text, cursor, cursor if anchor is None else anchor)
             return type_word("ban")
@@ -317,6 +336,8 @@ def check():
             assert key(shift, code) == ["hello"]
             assert controller.CurrentInputMethod() == "keyboard-cn"
             assert key(shift, code) == [] and controller.CurrentInputMethod() == "rime"
+        from single_chars import check as check_single_chars
+        check_single_chars(type_word, key, panel)
         from typed_words import check as check_typed_words
         check_typed_words(type_word, key, panel, lambda: preedit_text)
         print("符号候选、双侧上下文、模糊音开关、拼音光标、Shift、纠错及点选通过。")

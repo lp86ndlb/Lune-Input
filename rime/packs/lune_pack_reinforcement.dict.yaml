@@ -1,0 +1,230 @@
+# Lune curated vocabulary
+---
+name: lune_pack_reinforcement
+version: '1'
+sort: by_weight
+lune_added_in: 2
+lune_title: 强化学习与决策
+lune_count: 221
+...
+强化学习	qiang hua xue xi
+深度强化学习	shen du qiang hua xue xi
+基于模型的强化学习	ji yu mo xing de qiang hua xue xi
+无模型强化学习	wu mo xing qiang hua xue xi
+在线强化学习	zai xian qiang hua xue xi
+离线强化学习	li xian qiang hua xue xi
+多智能体强化学习	duo zhi neng ti qiang hua xue xi
+分层强化学习	fen ceng qiang hua xue xi
+模仿学习	mo fang xue xi
+逆强化学习	ni qiang hua xue xi
+偏好学习	pian hao xue xi
+奖励建模	jiang li jian mo
+奖励塑形	jiang li su xing
+奖励函数	jiang li han shu
+奖励信号	jiang li xin hao
+稀疏奖励	xi shu jiang li
+稠密奖励	chou mi jiang li
+内在奖励	nei zai jiang li
+外在奖励	wai zai jiang li
+累积奖励	lei ji jiang li
+累积回报	lei ji hui bao
+期望回报	qi wang hui bao
+折扣回报	zhe kou hui bao
+回报分布	hui bao fen bu
+折扣因子	zhe kou yin zi
+状态空间	zhuang tai kong jian
+动作空间	dong zuo kong jian
+连续动作空间	lian xu dong zuo kong jian
+离散动作空间	li san dong zuo kong jian
+状态转移	zhuang tai zhuan yi
+转移概率	zhuan yi gai lv
+转移核	zhuan yi he
+状态转移概率	zhuang tai zhuan yi gai lv
+状态转移矩阵	zhuang tai zhuan yi ju zhen
+终止状态	zhong zhi zhuang tai
+吸收状态	xi shou zhuang tai
+起始状态	qi shi zhuang tai
+状态观测	zhuang tai guan ce
+部分可观测性	bu fen ke guan ce xing
+马尔可夫性质	ma er ke fu xing zhi
+马尔可夫决策过程	ma er ke fu jue ce guo cheng
+部分可观测马尔可夫决策过程	bu fen ke guan ce ma er ke fu jue ce guo cheng
+马尔可夫奖励过程	ma er ke fu jiang li guo cheng
+状态价值函数	zhuang tai jia zhi han shu
+动作价值函数	dong zuo jia zhi han shu
+优势函数	you shi han shu
+最优价值函数	zui you jia zhi han shu
+价值估计	jia zhi gu ji
+价值迭代	jia zhi die dai
+策略迭代	ce lve die dai
+广义策略迭代	guang yi ce lve die dai
+策略评估	ce lve ping gu
+策略改进	ce lve gai jin
+策略优化	ce lve you hua
+策略搜索	ce lve sou suo
+价值网络	jia zhi wang luo
+策略网络	ce lve wang luo
+目标网络	mu biao wang luo
+双重估计	shuang chong gu ji
+贝尔曼方程	bei er man fang cheng
+贝尔曼最优方程	bei er man zui you fang cheng
+贝尔曼算子	bei er man suan zi
+贝尔曼残差	bei er man can cha
+贝尔曼误差	bei er man wu cha
+贝尔曼备份	bei er man bei fen
+动态规划	dong tai gui hua
+蒙特卡洛方法	meng te ka luo fang fa
+蒙特卡洛控制	meng te ka luo kong zhi
+时序差分	shi xu cha fen
+时序差分学习	shi xu cha fen xue xi
+时序差分误差	shi xu cha fen wu cha
+时序差分目标	shi xu cha fen mu biao
+多步回报	duo bu hui bao
+资格迹	zi ge ji
+自举估计	zi ju gu ji
+同策略学习	tong ce lve xue xi
+异策略学习	yi ce lve xue xi
+在策略学习	zai ce lve xue xi
+离策略学习	li ce lve xue xi
+行为策略	xing wei ce lve
+目标策略	mu biao ce lve
+确定性策略	que ding xing ce lve
+随机策略	sui ji ce lve
+探索策略	tan suo ce lve
+贪心策略	tan xin ce lve
+探索与利用	tan suo yu li yong
+探索利用权衡	tan suo li yong quan heng
+随机探索	sui ji tan suo
+探索噪声	tan suo zao sheng
+熵正则化	shang zheng ze hua
+最大熵强化学习	zui da shang qiang hua xue xi
+策略熵	ce lve shang
+熵系数	shang xi shu
+温度参数	wen du can shu
+自适应温度	zi shi ying wen du
+策略梯度	ce lve ti du
+确定性策略梯度	que ding xing ce lve ti du
+深度确定性策略梯度	shen du que ding xing ce lve ti du
+近端策略优化	jin duan ce lve you hua
+信赖域策略优化	xin lai yu ce lve you hua
+自然策略梯度	zi ran ce lve ti du
+随机策略梯度	sui ji ce lve ti du
+广义优势估计	guang yi you shi gu ji
+重要性采样	zhong yao xing cai yang
+重要性权重	zhong yao xing quan zhong
+截断重要性采样	jie duan zhong yao xing cai yang
+策略比率	ce lve bi lv
+裁剪目标	cai jian mu biao
+信赖域	xin lai yu
+演员评论家	yan yuan ping lun jia
+行动者评论家	xing dong zhe ping lun jia
+优势演员评论家	you shi yan yuan ping lun jia
+异步优势演员评论家	yi bu you shi yan yuan ping lun jia
+软演员评论家	ruan yan yuan ping lun jia
+双延迟深度确定性策略梯度	shuang yan chi shen du que ding xing ce lve ti du
+深度价值网络	shen du jia zhi wang luo
+深度动作价值网络	shen du dong zuo jia zhi wang luo
+双重深度价值网络	shuang chong shen du jia zhi wang luo
+分布式强化学习	fen bu shi qiang hua xue xi
+分布强化学习	fen bu qiang hua xue xi
+离散化动作	li san hua dong zuo
+动作掩码	dong zuo yan ma
+动作裁剪	dong zuo cai jian
+动作平滑	dong zuo ping hua
+动作重复	dong zuo chong fu
+策略延迟更新	ce lve yan chi geng xin
+软更新	ruan geng xin
+目标策略平滑	mu biao ce lve ping hua
+经验回放	jing yan hui fang
+经验回放池	jing yan hui fang chi
+优先经验回放	you xian jing yan hui fang
+回放缓冲区	hui fang huan chong qu
+轨迹采样	gui ji cai yang
+轨迹回报	gui ji hui bao
+采样效率	cai yang xiao lv
+样本效率	yang ben xiao lv
+随机种子	sui ji zhong zi
+向量化环境	xiang liang hua huan jing
+并行环境	bing xing huan jing
+环境重置	huan jing chong zhi
+观测归一化	guan ce gui yi hua
+奖励归一化	jiang li gui yi hua
+终止条件	zhong zhi tiao jian
+截断条件	jie duan tiao jian
+课程学习	ke cheng xue xi
+域随机化	yu sui ji hua
+现实差距	xian shi cha ju
+行为克隆	xing wei ke long
+专家演示	zhuan jia yan shi
+专家轨迹	zhuan jia gui ji
+数据集聚合	shu ju ji ju he
+保守价值学习	bao shou jia zhi xue xi
+隐式价值学习	yin shi jia zhi xue xi
+离线策略评估	li xian ce lve ping gu
+双重稳健估计	shuang chong wen jian gu ji
+奖励机	jiang li ji
+逆动力学模型	ni dong li xue mo xing
+前向动力学模型	qian xiang dong li xue mo xing
+世界模型	shi jie mo xing
+潜在动力学	qian zai dong li xue
+蒙特卡洛树搜索	meng te ka luo shu sou suo
+多臂老虎机	duo bi lao hu ji
+汤普森采样	tang pu sen cai yang
+置信上界	zhi xin shang jie
+遗憾界	yi han jie
+累积遗憾	lei ji yi han
+人在回路	ren zai hui lu
+人在环强化学习	ren zai huan qiang hua xue xi
+人类反馈强化学习	ren lei fan kui qiang hua xue xi
+基于偏好的强化学习	ji yu pian hao de qiang hua xue xi
+直接偏好优化	zhi jie pian hao you hua
+动作价值估计	dong zuo jia zhi gu ji
+状态访问分布	zhuang tai fang wen fen bu
+状态占用度量	zhuang tai zhan yong du liang
+动作分布	dong zuo fen bu
+独立学习器	du li xue xi qi
+集中训练分散执行	ji zhong xun lian fen san zhi xing
+信用分配	xin yong fen pei
+稀疏回报	xi shu hui bao
+熵奖励	shang jiang li
+策略约束	ce lve yue shu
+散度约束	san du yue shu
+优势加权回归	you shi jia quan hui gui
+多步时序差分	duo bu shi xu cha fen
+轨迹分布	gui ji fen bu
+密度比估计	mi du bi gu ji
+批量强化学习	pi liang qiang hua xue xi
+回放记忆	hui fang ji yi
+种子方差	zhong zi fang cha
+采样分布	cai yang fen bu
+策略梯度定理	ce lve ti du ding li
+奖励预测误差	jiang li yu ce wu cha
+智能体环境交互	zhi neng ti huan jing jiao hu
+环境步数	huan jing bu shu
+交互采样	jiao hu cai yang
+评估回合	ping gu hui he
+回合长度	hui he chang du
+任务成功率	ren wu cheng gong lv
+后见经验回放	hou jian jing yan hui fang
+参数噪声	can shu zao sheng
+乐观初始化	le guan chu shi hua
+上置信界	shang zhi xin jie
+分层策略	fen ceng ce lve
+选项框架	xuan xiang kuang jia
+技能发现	ji neng fa xian
+探索奖励	tan suo jiang li
+优先级采样	you xian ji cai yang
+专家数据	zhuan jia shu ju
+演示数据	yan shi shu ju
+逆向强化学习	ni xiang qiang hua xue xi
+值函数逼近	zhi han shu bi jin
+函数逼近	han shu bi jin
+状态动作对	zhuang tai dong zuo dui
+马尔可夫链蒙特卡洛	ma er ke fu lian meng te ka luo
+双评论家	shuang ping lun jia
+策略蒸馏	ce lve zheng liu
+决策变换器	jue ce bian huan qi
+激励设计	ji li she ji
+人机协同学习	ren ji xie tong xue xi
+人工干预	ren gong gan yu
+示范学习	shi fan xue xi

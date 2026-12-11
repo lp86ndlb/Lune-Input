@@ -1,5 +1,5 @@
 diff --git a/src/rimeengine.cpp b/src/rimeengine.cpp
-index e9e9d8d..2081ea4 100644
+index e9e9d8d..6d9c190 100644
 --- a/src/rimeengine.cpp
 +++ b/src/rimeengine.cpp
 @@ -5,6 +5,9 @@
@@ -134,6 +134,15 @@ index e9e9d8d..2081ea4 100644
      }
      reset(entry, event);
  }
+@@ -611,7 +698,7 @@ void RimeEngine::reset(const InputMethodEntry &, InputContextEvent &event) {
+     auto inputContext = event.inputContext();
+
+     auto state = inputContext->propertyFor(&factory_);
+-    state->clear();
++    state->clear(event.type() == EventType::InputContextReset);
+     inputContext->inputPanel().reset();
+     inputContext->updatePreedit();
+     inputContext->updateUserInterface(UserInterfaceComponent::InputPanel);
 diff --git a/src/rimeengine.h b/src/rimeengine.h
 index 818471d..aa9d3f5 100644
 --- a/src/rimeengine.h
@@ -217,37 +226,70 @@ index 818471d..aa9d3f5 100644
      RimeEngineConfig config_;
      std::unordered_map<std::string, std::unordered_map<std::string, bool>>
 diff --git a/src/rimestate.cpp b/src/rimestate.cpp
-index 0ad2730..c8680e3 100644
+index 0ad2730..fbadd51 100644
 --- a/src/rimestate.cpp
 +++ b/src/rimestate.cpp
-@@ -5,6 +5,8 @@
+@@ -5,6 +5,9 @@
   */
 
  #include "rimestate.h"
 +#include "spelling.h"
++#include "personal.h"
 +#include <fcitx/surroundingtext.h>
  #include "rimecandidate.h"
  #include "rimeengine.h"
  #include <fcitx-utils/stringutils.h>
-@@ -53,6 +55,7 @@ RimeSessionId RimeState::session(bool requestNewSession) {
+@@ -52,7 +55,16 @@ RimeSessionId RimeState::session(bool requestNewSession) {
+     return session_->id();
  }
 
- void RimeState::clear() {
+-void RimeState::clear() {
++void RimeState::clear(bool clientReset) {
++    // GTK resets its IM immediately after deleting ordinary committed text.
++    // Only preserve an already witnessed edit at its verified position.
++    const auto *native = ic_.capabilityFlags().test(CapabilityFlag::SurroundingText) ? &ic_.surroundingText() : nullptr;
++    if (clientReset && native) revision_.beginSelection(native, nullptr);
++    if (!clientReset || !ic_.hasFocus() || ic_.capabilityFlags().testAny(CapabilityFlag::PasswordOrSensitive) ||
++        !revision_.keepClientReset(native, nullptr)) revision_.clear();
++    witness_.reset();
++    selection_ = {};
 +    desktopContext_.reset();
      if (auto session = this->session()) {
          engine_->api()->clear_composition(session);
      }
-@@ -110,6 +113,27 @@ void RimeState::selectSchema(const std::string &schema) {
+@@ -93,6 +105,9 @@ std::string RimeState::subModeLabel() {
+ }
+
+ void RimeState::setLatinMode(bool latin) {
++    revision_.clear();
++    witness_.reset();
++    selection_ = {};
+     auto api = engine_->api();
+     if (api->is_maintenance_mode()) {
+         return;
+@@ -101,6 +116,9 @@ void RimeState::setLatinMode(bool latin) {
+ }
+
+ void RimeState::selectSchema(const std::string &schema) {
++    revision_.clear();
++    witness_.reset();
++    selection_ = {};
+     auto api = engine_->api();
+     if (api->is_maintenance_mode()) {
+         return;
+@@ -110,6 +128,50 @@ void RimeState::selectSchema(const std::string &schema) {
      api->select_schema(session(), schema.data());
  }
 
 +LuneInputScope RimeState::inputScope() {
 +    return LuneInputScope(&ic_, [this]() -> const SurroundingText * {
 +        if (!desktopContext_) {
-+            desktopContext_ = std::make_shared<SurroundingText>();
++            desktopContext_ = std::make_shared<LuneDesktopSnapshot>();
 +            engine_->desktopReader().request(ic_, desktopContext_, [this] { refreshDesktopContext(); });
 +        }
-+        return desktopContext_.get();
++        return &desktopContext_->nearby;
++    }, [this](const SurroundingText *observed) {
++        return selection_.confirm(observed, desktopContext_.get());
 +    });
 +}
 +
@@ -262,54 +304,120 @@ index 0ad2730..c8680e3 100644
 +    }
 +}
 +
++void RimeState::witnessCommit() {
++    witness_.reset();
++    if (!revision_.active() || ic_.capabilityFlags().test(CapabilityFlag::SurroundingText)) return;
++    witness_ = std::make_shared<LuneDesktopSnapshot>();
++    engine_->desktopReader().request(ic_, witness_, [this] {
++        if (ic_.hasFocus() && !ic_.capabilityFlags().testAny(CapabilityFlag::PasswordOrSensitive) && witness_)
++        {
++            revision_.witness(&witness_->nearby, witness_.get());
++            revision_.beginSelection(&witness_->nearby, witness_.get());
++        }
++    });
++}
++
++void RimeState::rememberCommit(const char *text, bool chosen) {
++    selection_ = {};
++    if (!chosen || !text || !ic_.hasFocus() || ic_.capabilityFlags().testAny(CapabilityFlag::PasswordOrSensitive)) return;
++    if (!luneWantsContext(session(false))) return;
++    bool native = ic_.capabilityFlags().test(CapabilityFlag::SurroundingText);
++    selection_.remember(text, native ? &ic_.surroundingText() : nullptr, desktopContext_.get());
++}
++
  void RimeState::keyEvent(KeyEvent &event) {
      auto api = engine_->api();
      if (api->is_maintenance_mode()) {
-@@ -133,12 +157,22 @@ void RimeState::keyEvent(KeyEvent &event) {
+@@ -133,12 +195,63 @@ void RimeState::keyEvent(KeyEvent &event) {
          // IBUS_RELEASE_MASK
          intStates |= (1 << 30);
      }
++    bool chosen = false;
++    int choiceIndex = -1;
++    if (!ic_.hasFocus() || ic_.capabilityFlags().testAny(CapabilityFlag::PasswordOrSensitive)) {
++        revision_.clear();
++        witness_.reset();
++        selection_ = {};
++    }
 +    if (!event.isRelease()) {
++        const auto sym = event.rawKey().sym();
 +        const auto *input = api->get_input(session);
 +        if (!input || !*input) {
++            const auto *native = ic_.capabilityFlags().test(CapabilityFlag::SurroundingText) ? &ic_.surroundingText() : nullptr;
++            if (sym == FcitxKey_Shift_L || sym == FcitxKey_Shift_R) {
++                // A held Shift may start a selection. An actual mode switch resets the state.
++            } else if ((sym == FcitxKey_Left || sym == FcitxKey_KP_Left) && states.test(KeyState::Shift)) {
++                revision_.selectionGesture();
++                if (native) revision_.beginSelection(native, nullptr);
++                else witnessCommit();
++            } else if (sym == FcitxKey_BackSpace || ((sym == FcitxKey_Delete || sym == FcitxKey_KP_Delete) &&
++                                              (revision_.selectedRange(native, nullptr) || (!native && revision_.selected())))) {
++                revision_.erase(native, nullptr);
++                witness_.reset();
++            } else if (sym < FcitxKey_a || sym > FcitxKey_z || states.testAny(KeyStates{KeyState::Ctrl,KeyState::Mod1,KeyState::Super})) {
++                revision_.clear();
++                witness_.reset();
++            } else if (native) {
++                revision_.beginSelection(native, nullptr);
++            }
 +            desktopContext_.reset();
++            if (sym < FcitxKey_a || sym > FcitxKey_z || states.testAny(KeyStates{KeyState::Ctrl,KeyState::Mod1,KeyState::Super})) {
++                selection_ = {};
++            }
++        } else {
++            if (sym == FcitxKey_Escape || states.testAny(KeyStates{KeyState::Ctrl,KeyState::Mod1,KeyState::Super})) {
++                revision_.clear();
++                witness_.reset();
++            }
++            chosen = sym == FcitxKey_space || sym == FcitxKey_Return || sym == FcitxKey_KP_Enter ||
++                     (sym >= FcitxKey_1 && sym <= FcitxKey_9) || (sym >= FcitxKey_KP_1 && sym <= FcitxKey_KP_9);
++            if (sym >= FcitxKey_1 && sym <= FcitxKey_9) choiceIndex = sym - FcitxKey_1;
++            if (sym >= FcitxKey_KP_1 && sym <= FcitxKey_KP_9) choiceIndex = sym - FcitxKey_KP_1;
 +        }
 +    }
 +    auto luneScope = inputScope();
++    auto choice = chosen ? lunePersonalChoice(session, choiceIndex, false, revision_, desktopContext_.get()) : LunePersonalChoice{};
      auto result = api->process_key(session, event.rawKey().sym(), intStates);
 
      auto ic = event.inputContext();
      RIME_STRUCT(RimeCommit, commit);
      if (api->get_commit(session, &commit)) {
 -        ic->commitString(commit.text);
-+        desktopContext_.reset();
 +        if (!applyLuneSpelling(api, session, commit.text)) {
++            revision_.commit(choice, commit.text);
++            rememberCommit(commit.text, chosen);
 +            ic->commitString(commit.text);
++            witnessCommit();
 +        }
++        desktopContext_.reset();
          api->free_commit(&commit);
      }
 
-@@ -160,6 +194,7 @@ void RimeState::selectCandidate(InputContext *inputContext, int idx,
+@@ -160,6 +273,8 @@ void RimeState::selectCandidate(InputContext *inputContext, int idx,
      if (!session) {
          return;
      }
 +    auto luneScope = inputScope();
++    auto choice = lunePersonalChoice(session, idx, global, revision_, desktopContext_.get());
      if (global) {
          api->select_candidate(session, idx);
      } else {
-@@ -167,7 +202,10 @@ void RimeState::selectCandidate(InputContext *inputContext, int idx,
+@@ -167,7 +282,13 @@ void RimeState::selectCandidate(InputContext *inputContext, int idx,
      }
      RIME_STRUCT(RimeCommit, commit);
      if (api->get_commit(session, &commit)) {
 -        inputContext->commitString(commit.text);
-+        desktopContext_.reset();
 +        if (!applyLuneSpelling(api, session, commit.text)) {
++            revision_.commit(choice, commit.text);
++            rememberCommit(commit.text, true);
 +            inputContext->commitString(commit.text);
++            witnessCommit();
 +        }
++        desktopContext_.reset();
          api->free_commit(&commit);
      }
      updateUI(inputContext, false);
-@@ -291,8 +329,12 @@ void RimeState::updateUI(InputContext *ic, bool keyRelease) {
+@@ -291,8 +412,12 @@ void RimeState::updateUI(InputContext *ic, bool keyRelease) {
 
          RIME_STRUCT(RimeContext, context);
          if (!api->get_context(session, &context)) {
@@ -322,12 +430,15 @@ index 0ad2730..c8680e3 100644
 
          updatePreedit(ic, context);
 
-@@ -327,17 +369,24 @@ void RimeState::updateUI(InputContext *ic, bool keyRelease) {
+@@ -327,17 +452,27 @@ void RimeState::updateUI(InputContext *ic, bool keyRelease) {
      }
  }
 
 -void RimeState::release() { session_.reset(); }
 +void RimeState::release() {
++    revision_.clear();
++    witness_.reset();
++    selection_ = {};
 +    desktopContext_.reset();
 +    session_.reset();
 +}
@@ -352,18 +463,29 @@ index 0ad2730..c8680e3 100644
          api->free_context(&context);
      }
 diff --git a/src/rimestate.h b/src/rimestate.h
-index b711d59..809a89d 100644
+index b711d59..5c67b48 100644
 --- a/src/rimestate.h
 +++ b/src/rimestate.h
-@@ -7,6 +7,7 @@
+@@ -7,6 +7,9 @@
  #define _FCITX_RIMESTATE_H_
 
  #include "rimesession.h"
 +#include "suggestions.h"
++#include "personal.h"
++#include "desktopcontext.h"
  #include <fcitx/globalconfig.h>
  #include <fcitx/inputcontextmanager.h>
  #include <fcitx/inputcontextproperty.h>
-@@ -34,17 +35,22 @@ public:
+@@ -25,7 +28,7 @@ public:
+
+     virtual ~RimeState();
+
+-    void clear();
++    void clear(bool clientReset = false);
+     void keyEvent(KeyEvent &event);
+ #ifndef FCITX_RIME_NO_SELECT_CANDIDATE
+     void selectCandidate(InputContext *inputContext, int idx, bool global);
+@@ -34,17 +37,27 @@ public:
      void updatePreedit(InputContext *ic, const RimeContext &context);
      void updateUI(InputContext *ic, bool keyRelease);
      void release();
@@ -383,7 +505,12 @@ index b711d59..809a89d 100644
  private:
 +    LuneInputScope inputScope();
 +    void refreshDesktopContext();
-+    std::shared_ptr<SurroundingText> desktopContext_;
++    std::shared_ptr<LuneDesktopSnapshot> desktopContext_;
++    LuneSelection selection_;
++    LuneRevision revision_;
++    std::shared_ptr<LuneDesktopSnapshot> witness_;
++    void witnessCommit();
++    void rememberCommit(const char *text, bool chosen);
      std::string lastMode_;
      RimeEngine *engine_;
      InputContext &ic_;

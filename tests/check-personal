@@ -1,0 +1,37 @@
+#!/bin/sh
+# Exercise the production Fcitx frontend and restart it without touching the desktop or real word history.
+set -eu
+root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+fixture=$(mktemp -d)
+trap 'rm -rf "$fixture"' EXIT
+export HOME="$fixture" XDG_CONFIG_HOME="$fixture/config" XDG_DATA_HOME="$fixture/data" XDG_STATE_HOME="$fixture/state"
+export XDG_CACHE_HOME="$fixture/cache" XDG_RUNTIME_DIR="$fixture/run" XDG_SESSION_TYPE=x11 XDG_CURRENT_DESKTOP=GNOME
+export XDG_DATA_DIRS=/usr/local/share:/usr/share FCITX_X11_USE_CLIENT_SIDE_UI=1 GTK_USE_PORTAL=0 NO_AT_BRIDGE=1
+unset DBUS_SESSION_BUS_ADDRESS WAYLAND_DISPLAY IBUS_ADDRESS FCITX_CONFIG_HOME FCITX_DATA_HOME FCITX_ADDON_DIRS
+mkdir -m700 "$XDG_RUNTIME_DIR"
+"$root/scripts/install" --with-integration
+dir="$XDG_DATA_HOME/fcitx5/rime"
+rime_deployer --build "$dir" /usr/share/rime-data "$dir/build"
+# Exercise upgrading a database from the initial plain count model too.
+python3 - "$XDG_DATA_HOME/fcitx5/lune/personal/word-pairs.sqlite3" <<'MIGRATION'
+from pathlib import Path
+import sqlite3, sys
+p = Path(sys.argv[1])
+p.parent.mkdir(mode=0o700, parents=True)
+p.touch(mode=0o600)
+with sqlite3.connect(p) as db:
+    db.execute("CREATE TABLE pairs(previous TEXT,word TEXT,reading TEXT,hits INTEGER,strength REAL,updated INTEGER,PRIMARY KEY(previous,word)) WITHOUT ROWID")
+    db.execute("INSERT INTO pairs VALUES('旧库','保留','bao''liu',5,5,unixepoch())")
+MIGRATION
+for phase in learn restart feedback disabled-user-dict; do
+    if [ "$phase" = disabled-user-dict ]; then
+        printf 'patch:\n  translator/enable_user_dict: false\n' > "$dir/lune_preferences.yaml"
+        rime_deployer --build "$dir" /usr/share/rime-data "$dir/build"
+    fi
+    xvfb-run -a dbus-run-session -- sh -eu -c '
+        fcitx5 -D >"$HOME/fcitx.log" 2>&1 &
+        daemon=$!
+        trap "kill $daemon 2>/dev/null || true; wait $daemon 2>/dev/null || true" EXIT
+        /usr/bin/python3 "$1/tests/personal-input.py" "$2" || { tail -12 "$HOME/fcitx.log"; exit 1; }
+    ' test "$root" "$phase"
+done

@@ -1,5 +1,7 @@
 #include "suggestions.h"
 #include "typedwords.h"
+#include "personal.h"
+#include "personal-rime.h"
 
 #include <algorithm>
 #include <exception>
@@ -13,6 +15,15 @@
 #include <fcitx/surroundingtext.h>
 #include <fcitx-utils/utf8.h>
 #include <libime/core/languagemodel.h>
+#include <libime/core/prediction.h>
+#include <rime/algo/syllabifier.h>
+#include <rime/dict/dictionary.h>
+#include <rime/dict/user_dictionary.h>
+#include <rime/gear/translator_commons.h>
+#include <rime/language.h>
+#include <array>
+#include <unordered_map>
+
 #include <rime/config.h>
 #include <rime/context.h>
 #include <rime/engine.h>
@@ -27,6 +38,14 @@ namespace {
 thread_local const LuneInputScope *currentScope = nullptr;
 constexpr unsigned windowChars = 4;
 constexpr size_t candidateLimit = 32;
+
+// Keep feedback on the composition, so simplification and word learning still
+// receive the original native candidates. Only confirmed choices earn credit.
+constexpr char forecastProperty[] = "_lune_context_forecast";
+
+std::string forecastPrefix(std::string_view previous, const std::string &input) {
+    return std::string(previous) + "\t" + input + "\t";
+}
 
 bool isHan(uint32_t code) {
     return (code >= 0x3400 && code <= 0x4dbf) || (code >= 0x4e00 && code <= 0x9fff) ||
@@ -67,6 +86,23 @@ Neighbors neighbors(const fcitx::SurroundingText *surrounding) {
         result.right.emplace_back(right, p - right);
     }
     return result;
+}
+
+// Quantified minutes and seconds have the same completion even when the
+// whole numeral is absent from the language model (e.g. 三十七分钟).
+bool endsInTimeQuantity(const fcitx::SurroundingText *text) {
+    if (!text || !text->isValid() || text->cursor() != text->anchor() || text->cursor() < 2)
+        return false;
+    const char *base = text->text().data();
+    const char *start = fcitx_utf8_get_nth_char(base, text->cursor() - 2);
+    const char *end = fcitx_utf8_get_nth_char(start, 2);
+    uint32_t numeral, unit;
+    const char *middle = fcitx::utf8::getNextChar(start, end, &numeral);
+    fcitx::utf8::getNextChar(middle, end, &unit);
+    if (unit != U'分' && unit != U'秒') return false;
+    static constexpr std::u32string_view numerals = U"零〇一二两兩三四五六七八九十百千万萬亿億半几幾";
+    return (numeral >= U'0' && numeral <= U'9') || (numeral >= U'０' && numeral <= U'９') ||
+           numerals.find(numeral) != numerals.npos;
 }
 
 const libime::LanguageModel *chineseModel() {
@@ -156,7 +192,7 @@ float contextualScore(const libime::LanguageModel &model, const std::vector<Cut>
     return best;
 }
 
-void promote(const libime::LanguageModel &model, const Neighbors &context,
+rime::an<rime::Candidate> contextualWord(const libime::LanguageModel &model, const Neighbors &context,
              size_t segmentEnd, rime::CandidateList &words) {
     const auto left = contextCuts(model, context.left, true);
     const auto right = contextCuts(model, context.right, false);
@@ -193,19 +229,342 @@ void promote(const libime::LanguageModel &model, const Neighbors &context,
             runnerUp = std::max(runnerUp, score);
         }
     }
-    if (!index || gain < 0.45f) {
-        return;
+    if (gain >= 0.45f && index == 1 && firstIsExact && best - runnerUp >= 0.25f &&
+        fcitx::utf8::length(words.front()->text()) == fcitx::utf8::length(words[index]->text())) {
+        std::swap(words[0], words[1]);
+        return words.front();
     }
-    // Swap the leading pair only for an unambiguous, same-length reading.
-    // Entries coming from deeper in the dictionary get the suggestion slot.
-    const bool replaceFirst = index == 1 && firstIsExact && best - runnerUp >= 0.25f &&
-            fcitx::utf8::length(words.front()->text()) == fcitx::utf8::length(words[index]->text());
-    std::rotate(words.begin() + (replaceFirst ? 0 : 1), words.begin() + index, words.begin() + index + 1);
+    return gain >= 0.45f ? words[index] : nullptr;
+}
+
+#include "prediction_readings.inc"
+
+
+// A spelling can stop after any syllable prefix. Each typed run starts at a
+// syllable boundary, so initialisms work without accepting arbitrary substrings.
+bool matchesReading(std::string_view typed, std::string_view reading) {
+    if (typed.empty() || typed.size() > 48) return false;
+    std::array<bool,49> starts{}, next{};
+    starts[0] = true;
+    while (!reading.empty()) {
+        const size_t sep = reading.find('\'');
+        auto syllable = reading.substr(0, sep);
+        next.fill(false);
+        for (size_t i = 0; i < typed.size(); ++i) {
+            if (!starts[i]) continue;
+            for (size_t j = 0; j < syllable.size() && i+j < typed.size() && syllable[j] == typed[i+j]; ++j) {
+                size_t at = i+j+1;
+                if (at == typed.size()) return true;
+                if (typed[at] == '\'') {
+                    if (sep == reading.npos) continue;
+                    if (++at == typed.size()) return true;
+                }
+                next[at] = true;
+            }
+        }
+        if (sep == reading.npos) break;
+        starts = next;
+        reading.remove_prefix(sep+1);
+    }
+    return false;
+}
+
+std::string_view matchingReading(const std::string &word, const std::string &typed) {
+    const auto end = std::end(predictionOffsets);
+    auto it = std::lower_bound(std::begin(predictionOffsets), end, word, [](uint32_t offset, const auto &key) {
+        std::string_view row(predictionReadings + offset);
+        return row.substr(0, row.find('\t')) < key;
+    });
+    for (; it != end; ++it) {
+        std::string_view row(predictionReadings + *it);
+        auto separator = row.find('\t');
+        if (separator == row.npos || row.substr(0, separator) != word) break;
+        auto reading = row.substr(separator + 1);
+        if (matchesReading(typed, reading)) return reading;
+    }
+    return {};
+}
+
+class NextWord {
+public:
+    explicit NextWord(rime::Engine *engine) : engine_(engine) {}
+
+    rime::an<rime::Candidate> match(const libime::LanguageModel &model, std::string_view last,
+                                     const std::string &typed, const rime::Segment &segment,
+                                     const rime::CandidateList &words, std::string_view &chosenReading) {
+        if (last.empty() || typed.empty() || typed.size() > 48 ||
+            typed.find_first_not_of("abcdefghijklmnopqrstuvwxyz'") != typed.npos) return nullptr;
+        std::string previous(last);
+        // A selected phrase can span several tokens. Back off to its final
+        // known token, using only the four adjacent characters for segmentation.
+        if (model.index(previous) == model.unknown()) {
+            auto text = last;
+            while (fcitx::utf8::length(text) > windowChars) text.remove_prefix(fcitx::utf8::nextChar(text.data()) - text.data());
+            auto tokens = segmentWords(model, text);
+            if (tokens.empty() || model.index(tokens.back()) == model.unknown()) return nullptr;
+            previous.assign(tokens.back());
+        }
+        libime::Prediction predictor;
+        predictor.setLanguageModel(&model);
+        auto possible = predictor.predict({previous}, 24);
+        const auto prior = model.singleWordScore(previous);
+        for (const auto &word : possible) {
+            auto reading = matchingReading(word, typed);
+            if (reading.empty()) continue;
+            const auto gain = model.wordsScore(model.nullState(), {previous, word}) - prior - model.singleWordScore(word);
+            if (gain < 0.9f) continue;
+            if (auto result = candidate(word, reading, segment, words)) { chosenReading = reading; return result; }
+        }
+        // The model treats frequent compounds (e.g. 天气预报) as one token.
+        // Their pronunciation-checked suffixes supplement split-token predictions.
+        const auto end = std::end(compoundOffsets);
+        auto it = std::lower_bound(std::begin(compoundOffsets), end, previous, [](uint32_t at, const auto &k) {
+            std::string_view row(compoundReadings + at);
+            return row.substr(0,row.find('\t')) < k;
+        });
+        for (; it != end; ++it) {
+            std::string_view row(compoundReadings + *it);
+            auto split = row.find('\t');
+            if (split == row.npos || row.substr(0, split) != previous) break;
+            row.remove_prefix(split+1);
+            split = row.find('\t');
+            auto reading = row.substr(split+1);
+            if (matchesReading(typed, reading)) {
+                auto result = candidate(std::string(row.substr(0,split)), reading, segment, words);
+                if (result) { chosenReading = reading; return result; }
+            }
+        }
+        return nullptr;
+    }
+
+    bool strictlyOutranksFuzzy(const rime::an<rime::Candidate> &old, const rime::an<rime::Candidate> &exact,
+                              const std::string &typed) {
+        if (!prepared_) prepare();
+        if (!language_ || typed.empty() || typed.size()>6) return false;
+        auto first = rime::As<rime::Phrase>(rime::Candidate::GetGenuineCandidate(old));
+        auto match = rime::As<rime::Phrase>(rime::Candidate::GetGenuineCandidate(exact));
+        if (!first || !match || first->type() != "phrase" || first->code().size() != 1 ||
+            match->code().size() != 1) return false;
+        auto table = dictionary_->primary_table();
+        const auto canonical = table->GetSyllableById(first->code().front());
+        if (canonical == typed || table->GetSyllableById(match->code().front()) != typed) return false;
+        auto normalized = [](std::string syllable) {
+            if (syllable.size() >= 3 && syllable.compare(syllable.size()-2,2,"ng") == 0)
+                syllable.pop_back();
+            if (syllable.size() > 2 && (syllable[0] == 's' || syllable[0] == 'c' || syllable[0] == 'z') &&
+                syllable[1] == 'h') syllable.erase(1,1);
+            return syllable;
+        };
+        if (normalized(canonical) != normalized(typed)) return false;
+        // Confirm this is actually an enabled reading in the user's prism.
+        int id;
+        if (!dictionary_->prism()->GetValue(typed, &id)) return false;
+        auto options = dictionary_->prism()->QuerySpelling(id);
+        for (; !options.exhausted(); options.Next())
+            if (options.syllable_id() == first->code().front()) return true;
+        return false;
+    }
+
+    rime::an<rime::Candidate> learned(std::string_view previous, const std::string &typed,
+                                      const rime::Segment &segment, const rime::CandidateList &words) {
+        for (const auto &hit : lunePersonalFollowers(previous)) {
+            if (!hit.reading.empty()) {
+                if (matchesReading(typed, hit.reading)) {
+                    if (auto word = candidate(hit.word, hit.reading, segment, words, true)) return word;
+                }
+            } else {
+                for (const auto &word : words) {
+                    auto genuine = rime::Candidate::GetGenuineCandidate(word);
+                    if (word->end() == segment.end && word->text() == hit.word &&
+                        (genuine->type() == "phrase" || genuine->type() == "user_phrase"))
+                        return word;
+                }
+            }
+        }
+        return nullptr;
+    }
+
+private:
+    rime::an<rime::Candidate> candidate(const std::string &word, std::string_view reading,
+                                          const rime::Segment &seg, const rime::CandidateList &words,
+                                          bool includeLearned = false) {
+        auto found = std::find_if(words.begin(), words.end(), [&](const auto &c) {
+            return c->end() == seg.end && c->text() == word;
+        });
+        if (found != words.end()) return *found;
+        // Supply the canonical native phrase even when the first pinyin
+        // syllable alone has hundreds of more frequent one-character hits.
+        return phrase(word, reading, seg, words.front()->preedit(), includeLearned);
+    }
+
+    void prepare() {
+        prepared_ = true;
+        auto *dictionaries = rime::Dictionary::Require("dictionary");
+        auto *filters = rime::Filter::Require("simplifier");
+        if (!dictionaries || !filters) return;
+        dictionary_.reset(dictionaries->Create(rime::Ticket(engine_, "translator")));
+        simplifier_.reset(filters->Create(rime::Ticket(engine_, "simplifier")));
+        if (!dictionary_ || !dictionary_->Load()) return;
+        auto table = dictionary_->primary_table();
+        for (uint32_t id = 0; id < table->metadata()->num_syllables; ++id)
+            codes_.emplace(table->GetSyllableById(id), id);
+        auto lang = dictionary_->name();
+        engine_->schema()->config()->GetString("translator/user_dict", &lang);
+        language_ = std::make_unique<rime::Language>(lang);
+    }
+
+    rime::an<rime::Candidate> phrase(const std::string &target, std::string_view reading,
+                                     const rime::Segment &segment, const std::string &preedit, bool includeLearned) {
+        if (!prepared_) prepare();
+        if (!language_ || !simplifier_) return nullptr;
+        rime::Code code;
+        while (!reading.empty()) {
+            auto sep = reading.find('\'');
+            auto id = codes_.find(std::string(reading.substr(0,sep)));
+            if (id == codes_.end()) return nullptr;
+            code.push_back(id->second);
+            if (sep == reading.npos) break;
+            reading.remove_prefix(sep+1);
+        }
+        auto candidates = rime::New<rime::FifoTranslation>();
+        if (includeLearned) {
+            if (!user_) {
+                auto component = rime::UserDictionary::Require("user_dictionary");
+                if (component) user_.reset(component->Create(rime::Ticket(engine_, "translator")));
+                if (user_ && user_->Load()) user_->Attach(dictionary_->primary_table(), dictionary_->prism());
+            }
+            if (user_ && user_->loaded()) {
+                // Query the stored full pronunciation; the untyped syllables do
+                // not belong to the current composition's consumed key span.
+                rime::SyllableGraph graph;
+                graph.input_length = graph.interpreted_length = code.size();
+                for (size_t i = 0; i < code.size(); ++i) {
+                    auto &edge = graph.edges[i][i + 1][code[i]];
+                    edge.type = rime::kNormalSpelling;
+                    edge.end_pos = i + 1;
+                    graph.indices[i][code[i]].push_back(&edge);
+                }
+                auto entries = user_->Lookup(graph, 0, code.size());
+                if (entries) {
+                    auto found = entries->find(code.size());
+                    if (found != entries->end()) {
+                        auto &hits = found->second;
+                        for (unsigned n = 0; n < 64 && !hits.exhausted(); ++n, hits.Next()) {
+                            auto entry = hits.Peek();
+                            if (!entry || entry->code != code) continue;
+                            entry->preedit = preedit;
+                            candidates->Append(rime::New<rime::Phrase>(language_.get(), "user_phrase",
+                                                                      segment.start, segment.end, entry));
+                        }
+                    }
+                }
+            }
+        }
+        for (const auto &table : dictionary_->tables()) {
+            auto entries = table->QueryPhrases(code);
+            for (unsigned n = 0; !entries.exhausted() && n < 64; ++n, entries.Next()) {
+                if (entries.code() != code) continue;
+                auto entry = rime::New<rime::DictEntry>();
+                entry->text = table->GetEntryText(*entries.entry());
+                entry->code = code;
+                entry->weight = entries.entry()->weight;
+                entry->preedit = preedit;
+                candidates->Append(rime::New<rime::Phrase>(language_.get(), "phrase",
+                                                          segment.start, segment.end, entry));
+            }
+        }
+        if (candidates->exhausted()) return nullptr;
+        rime::CandidateList prior;
+        auto display = simplifier_->Apply(candidates, &prior);
+        while (!display->exhausted()) {
+            auto word = display->Peek();
+            if (word && word->text() == target) return word;
+            display->Next();
+        }
+        return nullptr;
+    }
+
+    rime::Engine* engine_;
+    bool prepared_ = false;
+    std::unique_ptr<rime::UserDictionary> user_;
+    std::unique_ptr<rime::Dictionary> dictionary_;
+    std::unique_ptr<rime::Filter> simplifier_;
+    std::unique_ptr<rime::Language> language_;
+    std::unordered_map<std::string, int> codes_;
+};
+
+// If the shorter word itself completes an established compound and all its
+// syllables have been explicitly typed, keep it ahead of its longer extension.
+rime::an<rime::Candidate> completedCompound(const libime::LanguageModel &model,
+        std::string_view last, const std::string &typed, std::string_view reading,
+        const rime::Segment &segment, const rime::CandidateList &words,
+        const rime::an<rime::Candidate> &forecast) {
+    const auto &predicted = forecast->text();
+    for (const auto &candidate : words) {
+        const auto &shortWord = candidate->text();
+        if (candidate->end() != segment.end || shortWord.empty() || shortWord.size() >= predicted.size() ||
+            predicted.compare(0,shortWord.size(),shortWord) != 0) continue;
+        std::string normalized;
+        std::string_view rest = reading;
+        bool complete = true;
+        for (size_t j = 0; j < fcitx::utf8::length(shortWord); ++j) {
+            auto split = rest.find('\'');
+            if (split == rest.npos) { complete = false; break; }
+            normalized += rest.substr(0,split);
+            rest.remove_prefix(split+1);
+        }
+        std::string raw;
+        for (auto ch : typed) if (ch != '\'') raw += ch;
+        if (!complete || raw != normalized) continue;
+        std::string stem(last), whole = stem + shortWord;
+        if (model.index(whole) == model.unknown() || model.index(stem) == model.unknown() ||
+            model.index(shortWord) == model.unknown()) continue;
+        const float shorter = model.singleWordScore(whole);
+        const float ratio = shorter - model.singleWordScore(stem);
+        const auto longer = stem + predicted;
+        if (ratio >= -1.05f && ratio - model.singleWordScore(shortWord) >= 2.f &&
+            (model.index(longer) == model.unknown() || shorter >= model.singleWordScore(longer))) {
+            return candidate;
+        }
+    }
+    return nullptr;
+}
+
+// A confirmed rewrite is local to one predecessor. An equally long phonetic
+// alternative can take the rejected slot. Keep the old word within reach.
+void applyRewrites(rime::CandidateList &words, rime::an<rime::Candidate> &suggested,
+                   rime::an<rime::Candidate> &extension, const std::vector<std::string> &rejected,
+                   size_t end) {
+    if (rejected.empty()) return;
+    auto avoid = [&](const auto &word) {
+        return word && std::find(rejected.begin(), rejected.end(), word->text()) != rejected.end();
+    };
+    if (avoid(suggested)) suggested.reset();
+    if (avoid(extension)) extension.reset();
+    for (size_t slot = 0; slot < std::min<size_t>(2, words.size()); ++slot) {
+        if (!avoid(words[slot]) || words[slot]->end() != end) continue;
+        auto length = fcitx::utf8::length(words[slot]->text());
+        auto fits = [&](const auto &word) {
+            auto genuine = rime::Candidate::GetGenuineCandidate(word);
+            return !avoid(word) && word->end() == end && fcitx::utf8::length(word->text()) == length &&
+                   (genuine->type() == "phrase" || genuine->type() == "user_phrase" || genuine->type() == "sentence");
+        };
+        auto first = words.begin() + slot + 1;
+        auto last = words.begin() + std::min(words.size(), slot + 5);
+        auto better = suggested && fits(suggested)
+            ? std::find_if(first, words.end(), [&](const auto &word) { return word->text() == suggested->text(); })
+            : words.end();
+        if (better == words.end()) {
+            better = std::find_if(first, last, fits);
+            if (better == last) continue;
+        }
+        std::rotate(words.begin() + slot, better, better + 1);
+    }
 }
 
 class LuneSuggestions : public rime::Filter {
 public:
-    explicit LuneSuggestions(const rime::Ticket &ticket) : Filter(ticket) {
+    explicit LuneSuggestions(const rime::Ticket &ticket) : Filter(ticket), next_(ticket.engine) {
         auto *config = engine_->schema()->config();
         config->GetBool("lune/symbol_candidates", &symbols_);
         config->GetBool("lune/context_candidates", &context_);
@@ -219,10 +578,11 @@ public:
     }
 
     rime::an<rime::Translation> Apply(rime::an<rime::Translation> source, rime::CandidateList *) override {
+        auto *ctx = engine_->context();
+        if (!ctx->get_property(forecastProperty).empty()) ctx->set_property(forecastProperty, "");
         if (source->exhausted()) {
             return source;
         }
-        auto *ctx = engine_->context();
         const auto &segment = ctx->composition().back();
         rime::an<rime::ConfigList> symbols;
         if (symbols_) {
@@ -232,13 +592,17 @@ public:
                 symbols = engine_->schema()->config()->GetList("lune/symbols/" + code);
             }
         }
-        auto context = context_ && segment.start == 0 ? neighbors(LuneInputScope::surrounding()) : Neighbors{};
-        auto *model = context.left.empty() && context.right.empty() ? nullptr : chineseModel();
-        if (!symbols && !model) {
+        auto observed = context_ && segment.start == 0 ? LuneInputScope::surrounding() : nullptr;
+        auto context = neighbors(observed);
+        auto selection = context_ && segment.start == 0 ? LuneInputScope::confirmedSelection(observed) : std::string_view{};
+        auto *model = selection.empty() && context.left.empty() && context.right.empty() ? nullptr : chineseModel();
+        const bool personal = !selection.empty() && context.right.empty() && lunePersonalEnabled(engine_->schema(), ctx);
+        const bool timeUnit = context.right.empty() && ctx->input() == "zhong" && endsInTimeQuantity(observed);
+        if (!symbols && !model && !personal && !timeUnit) {
             return source;
         }
         rime::CandidateList words;
-        const size_t limit = model ? candidateLimit : 1;
+        const size_t limit = (model || personal || timeUnit) ? candidateLimit : 1;
         while (words.size() < limit && !source->exhausted()) {
             if (auto word = source->Peek()) {
                 words.push_back(word);
@@ -248,22 +612,85 @@ public:
         if (words.empty()) {
             return source;
         }
-        if (model) {
-            promote(*model, context, segment.end, words);
+        rime::an<rime::Candidate> contextual, suggested;
+        if (model && (!context.left.empty() || !context.right.empty()))
+            contextual = contextualWord(*model, context, segment.end, words);
+        rime::an<rime::Candidate> extension;
+        std::string_view chosenReading;
+        if (model && context.right.empty() && !selection.empty()) {
+            suggested = next_.match(*model, selection, ctx->input(), segment, words, chosenReading);
+            if (suggested) {
+                auto exact = completedCompound(*model, selection, ctx->input(), chosenReading, segment, words, suggested);
+                if (exact && exact->text() != words.front()->text()) {
+                    extension = suggested;
+                    if (next_.strictlyOutranksFuzzy(words.front(), exact, ctx->input())) {
+                        auto pos = std::find(words.begin(),words.end(),exact);
+                        std::rotate(words.begin(),pos,pos+1);
+                        // Both the exact shorter word and its continuation now fit.
+                        // Keep the continuation in the fallback slot.
+                        extension.reset();
+                    } else {
+                        suggested = exact;
+                    }
+                }
+            }
+        }
+        if (!suggested) suggested = contextual;
+        rime::an<rime::Candidate> unit;
+        if (timeUnit) {
+            auto clock = std::find_if(words.begin(), words.end(), [&](const auto &word) {
+                return word->end() == segment.end && word->text() == "钟";
+            });
+            if (clock != words.end()) {
+                unit = *clock;
+                if (words.front()->end() == segment.end && fcitx::utf8::length(words.front()->text()) == 1) {
+                    // zhong is a fully typed single syllable. A number followed
+                    // by 分/秒 supplies stronger evidence than its isolated frequency.
+                    std::rotate(words.begin(), clock, clock + 1);
+                } else {
+                    suggested = *clock;
+                }
+                extension.reset();
+            }
+        }
+        if (personal) {
+            if (auto word = next_.learned(selection, ctx->input(), segment, words)) {
+                suggested = word;
+                extension.reset();
+            }
+            std::vector<std::string> rejected;
+            for (const auto &hit : lunePersonalRejected(selection)) {
+                if (matchesReading(ctx->input(), hit.reading)) rejected.push_back(hit.word);
+            }
+            applyRewrites(words, suggested, extension, rejected, segment.end);
         }
         auto head = rime::New<rime::FifoTranslation>();
+        auto matches = [&](const auto &word) { return word && word->text() == words.front()->text(); };
+        if (personal) {
+            auto predictions = forecastPrefix(selection, ctx->input());
+            bool predictedFirst = matches(suggested) || matches(unit) || matches(contextual);
+            if (predictedFirst) predictions += words.front()->text() + "\t";
+            if (suggested && !matches(suggested)) predictions += suggested->text() + "\t";
+            if (extension && !matches(extension)) predictions += extension->text() + "\t";
+            if (predictedFirst || suggested || extension) ctx->set_property(forecastProperty, predictions);
+        }
         head->Append(words.front());
+        if (matches(suggested)) suggested.reset();
+        if (suggested) head->Append(suggested);
+        if (extension && !matches(extension)) head->Append(extension);
         if (symbols) {
             for (size_t i = 0; i < symbols->size(); ++i) {
                 auto value = symbols->GetValueAt(i);
-                if (value && !value->str().empty() && value->str() != words.front()->text()) {
+                if (value && !value->str().empty() && value->str() != words.front()->text() &&
+                    (!suggested || value->str() != suggested->text())) {
                     head->Append(rime::New<rime::SimpleCandidate>(
                         "lune_symbol", segment.start, segment.end, value->str()));
                 }
             }
         }
         for (size_t i = 1; i < words.size(); ++i) {
-            head->Append(words[i]);
+            if ((!suggested || words[i]->text() != suggested->text()) &&
+                (!extension || words[i]->text() != extension->text())) head->Append(words[i]);
         }
         auto result = rime::New<rime::UnionTranslation>();
         *result += head;
@@ -272,13 +699,22 @@ public:
     }
 
 private:
+    NextWord next_;
     bool symbols_ = false;
     bool context_ = false;
 };
 } // namespace
 
-LuneInputScope::LuneInputScope(fcitx::InputContext *input, Fallback fallback)
-    : previous_(currentScope), input_(input), fallback_(std::move(fallback)) { currentScope = this; }
+bool luneWasForecast(rime::Context *ctx, std::string_view previous, std::string_view word) {
+    if (ctx->caret_pos() != ctx->input().size() || word.empty()) return false;
+    const auto record = ctx->get_property(forecastProperty);
+    const auto prefix = forecastPrefix(previous, ctx->input());
+    return record.compare(0, prefix.size(), prefix) == 0 &&
+           record.find("\t" + std::string(word) + "\t", prefix.size() - 1) != std::string::npos;
+}
+
+LuneInputScope::LuneInputScope(fcitx::InputContext *input, Fallback fallback, Selection selected)
+    : previous_(currentScope), input_(input), fallback_(std::move(fallback)), selected_(std::move(selected)) { currentScope = this; }
 LuneInputScope::~LuneInputScope() { currentScope = previous_; }
 
 const fcitx::SurroundingText *LuneInputScope::surrounding() {
@@ -290,6 +726,18 @@ const fcitx::SurroundingText *LuneInputScope::surrounding() {
         return &ic->surroundingText();
     }
     return currentScope->fallback_();
+}
+
+std::string_view LuneInputScope::confirmedSelection(const fcitx::SurroundingText *observed) {
+    if (!currentScope || !currentScope->selected_ || !currentScope->input_ || !currentScope->input_->hasFocus() ||
+        currentScope->input_->capabilityFlags().testAny(fcitx::CapabilityFlag::PasswordOrSensitive)) return {};
+    return currentScope->selected_(observed);
+}
+
+bool luneWantsContext(uintptr_t session) {
+    auto active = rime::Service::instance().GetSession(session);
+    bool enabled = false;
+    return active && active->schema()->config()->GetBool("lune/context_candidates", &enabled) && enabled;
 }
 
 void registerLuneSuggestions() {

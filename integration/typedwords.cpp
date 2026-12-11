@@ -236,5 +236,6 @@ private:
 }  // namespace
 
 void registerLuneTypedWords() {
+    registerLuneSingleChars();
     rime::Registry::instance().Register("lune_typed_words", new rime::Component<TypedWords>);
 }

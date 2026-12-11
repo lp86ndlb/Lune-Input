@@ -1,0 +1,223 @@
+# Lune curated vocabulary
+---
+name: lune_pack_mechanical
+version: '1'
+sort: by_weight
+lune_added_in: 2
+lune_title: 机械设计与制造
+lune_count: 214
+...
+机械工程	ji xie gong cheng
+机械设计	ji xie she ji
+机械原理	ji xie yuan li
+机械制造	ji xie zhi zao
+工程制图	gong cheng zhi tu
+机械制图	ji xie zhi tu
+装配图	zhuang pei tu
+零件图	ling jian tu
+剖视图	pou shi tu
+局部剖视图	ju bu pou shi tu
+基准面	ji zhun mian
+尺寸链	chi cun lian
+尺寸公差	chi cun gong cha
+几何公差	ji he gong cha
+形位公差	xing wei gong cha
+同轴度	tong zhou du
+圆柱度	yuan zhu du
+圆跳动	yuan tiao dong
+端面跳动	duan mian tiao dong
+位置度	wei zhi du
+垂直度	chui zhi du
+平面度	ping mian du
+平行度	ping xing du
+表面粗糙度	biao mian cu cao du
+公差配合	gong cha pei he
+间隙配合	jian xi pei he
+过渡配合	guo du pei he
+过盈配合	guo ying pei he
+基孔制	ji kong zhi
+基轴制	ji zhou zhi
+尺寸标注	chi cun biao zhu
+极限偏差	ji xian pian cha
+公称尺寸	gong cheng chi cun
+功能尺寸	gong neng chi cun
+干涉检查	gan she jian cha
+装配约束	zhuang pei yue shu
+参数化建模	can shu hua jian mo
+特征建模	te zheng jian mo
+拓扑优化	tuo pu you hua
+有限元分析	you xian yuan fen xi
+网格划分	wang ge hua fen
+网格无关性	wang ge wu guan xing
+边界载荷	bian jie zai he
+结构优化	jie gou you hua
+接触分析	jie chu fen xi
+应力应变	ying li ying bian
+应力集中	ying li ji zhong
+主应力	zhu ying li
+剪切应力	jian qie ying li
+交变应力	jiao bian ying li
+等效应力	deng xiao ying li
+残余应力	can yu ying li
+屈服强度	qu fu qiang du
+抗拉强度	kang la qiang du
+弹性模量	tan xing mo liang
+剪切模量	jian qie mo liang
+泊松比	bo song bi
+塑性变形	su xing bian xing
+弹塑性	tan su xing
+疲劳强度	pi lao qiang du
+疲劳寿命	pi lao shou ming
+疲劳极限	pi lao ji xian
+断裂韧性	duan lie ren xing
+蠕变	ru bian
+极限载荷	ji xian zai he
+安全系数	an quan xi shu
+静强度	jing qiang du
+刚度分析	gang du fen xi
+挠度	nao du
+弯矩图	wan ju tu
+剪力图	jian li tu
+扭转刚度	niu zhuan gang du
+临界转速	lin jie zhuan su
+共振频率	gong zhen pin lv
+固有频率	gu you pin lv
+模态分析	mo tai fen xi
+振型	zhen xing
+频响函数	pin xiang han shu
+阻尼比	zu ni bi
+振动隔离	zhen dong ge li
+动平衡	dong ping heng
+静平衡	jing ping heng
+轴向载荷	zhou xiang zai he
+径向载荷	jing xiang zai he
+轴承预紧	zhou cheng yu jin
+齿轮传动	chi lun chuan dong
+蜗杆传动	wo gan chuan dong
+带传动	dai chuan dong
+链传动	lian chuan dong
+螺旋传动	luo xuan chuan dong
+行星齿轮	xing xing chi lun
+斜齿轮	xie chi lun
+锥齿轮	zhui chi lun
+渐开线齿轮	jian kai xian chi lun
+齿轮模数	chi lun mo shu
+压力角	ya li jiao
+传动比	chuan dong bi
+传动误差	chuan dong wu cha
+齿侧间隙	chi ce jian xi
+回程间隙	hui cheng jian xi
+摩擦传动	mo ca chuan dong
+谐波减速器	xie bo jian su qi
+行星减速器	xing xing jian su qi
+摆线针轮减速器	bai xian zhen lun jian su qi
+联轴器	lian zhou qi
+万向联轴器	wan xiang lian zhou qi
+弹性联轴器	tan xing lian zhou qi
+滚珠丝杠	gun zhu si gang
+滚柱丝杠	gun zhu si gang
+直线导轨	zhi xian dao gui
+滑动轴承	hua dong zhou cheng
+滚动轴承	gun dong zhou cheng
+深沟球轴承	shen gou qiu zhou cheng
+角接触球轴承	jiao jie chu qiu zhou cheng
+圆锥滚子轴承	yuan zhui gun zi zhou cheng
+连杆机构	lian gan ji gou
+曲柄摇杆机构	qu bing yao gan ji gou
+曲柄滑块机构	qu bing hua kuai ji gou
+四杆机构	si gan ji gou
+凸轮机构	tu lun ji gou
+自锁条件	zi suo tiao jian
+机构自由度	ji gou zi you du
+推力轴承	tui li zhou cheng
+张紧轮	zhang jin lun
+键连接	jian lian jie
+花键连接	hua jian lian jie
+螺栓预紧力	luo shuan yu jin li
+紧固扭矩	jin gu niu ju
+数控机床	shu kong ji chuang
+数控车床	shu kong che chuang
+加工中心	jia gong zhong xin
+五轴联动	wu zhou lian dong
+车削加工	che xiao jia gong
+铣削加工	xi xue jia gong
+磨削加工	mo xue jia gong
+电火花加工	dian huo hua jia gong
+线切割加工	xian qie ge jia gong
+增材制造	zeng cai zhi zao
+粉末冶金	fen mo ye jin
+注塑成型	zhu su cheng xing
+精密铸造	jing mi zhu zao
+冲压成形	chong ya cheng xing
+表面处理	biao mian chu li
+热处理	re chu li
+回火工艺	hui huo gong yi
+退火工艺	tui huo gong yi
+淬火硬度	cui huo ying du
+渗碳淬火	shen tan cui huo
+刀具磨损	dao ju mo sun
+主轴转速	zhu zhou zhuan su
+切削速度	qie xiao su du
+进给速度	jin ji su du
+切削深度	qie xiao shen du
+刀具补偿	dao ju bu chang
+刀位点	dao wei dian
+走刀路径	zou dao lu jing
+夹具设计	jia ju she ji
+柔性夹具	rou xing jia ju
+工装夹具	gong zhuang jia ju
+定位基准	ding wei ji zhun
+六点定位原理	liu dian ding wei yuan li
+装配工艺	zhuang pei gong yi
+可制造性设计	ke zhi zao xing she ji
+可靠性设计	ke kao xing she ji
+失效模式与影响分析	shi xiao mo shi yu ying xiang fen xi
+失效分析	shi xiao fen xi
+无损检测	wu sun jian ce
+三坐标测量机	san zuo biao ce liang ji
+激光干涉仪	ji guang gan she yi
+千分表	qian fen biao
+轮廓仪	lun kuo yi
+粗糙度仪	cu cao du yi
+逆向工程	ni xiang gong cheng
+工艺规划	gong yi gui hua
+生产节拍	sheng chan jie pai
+工艺路线	gong yi lu xian
+产品生命周期	chan pin sheng ming zhou qi
+滚珠丝杆	gun zhu si gan
+反向间隙	fan xiang jian xi
+接触应力	jie chu ying li
+接触疲劳	jie chu pi lao
+摩擦系数	mo ca xi shu
+润滑状态	run hua zhuang tai
+弹流润滑	tan liu run hua
+过盈量	guo ying liang
+轴颈	zhou jing
+轴肩	zhou jian
+轴套	zhou tao
+定位销	ding wei xiao
+过定位	guo ding wei
+欠定位	qian ding wei
+基准转换	ji zhun zhuan huan
+工艺基准	gong yi ji zhun
+装配基准	zhuang pei ji zhun
+表面精度	biao mian jing du
+基本偏差	ji ben pian cha
+公差等级	gong cha deng ji
+精益生产	jing yi sheng chan
+加工余量	jia gong yu liang
+切削力	qie xiao li
+切削热	qie xiao re
+工艺能力	gong yi neng li
+工序能力指数	gong xu neng li zhi shu
+滚动摩擦	gun dong mo ca
+滑动摩擦	hua dong mo ca
+机电耦合	ji dian ou he
+多体动力学	duo ti dong li xue
+多刚体动力学	duo gang ti dong li xue
+柔性多体动力学	rou xing duo ti dong li xue
+结构动力学	jie gou dong li xue
+转子动力学	zhuan zi dong li xue
+扭转振动	niu zhuan zhen dong
+振动频谱	zhen dong pin pu
+弯曲刚度	wan qu gang du

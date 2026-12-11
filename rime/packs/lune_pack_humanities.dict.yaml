@@ -1,0 +1,196 @@
+# Lune curated vocabulary
+---
+name: lune_pack_humanities
+version: '1'
+sort: by_weight
+lune_added_in: 2
+lune_title: 人文与历史
+lune_count: 187
+...
+历史学	li shi xue
+历史地理学	li shi di li xue
+史料学	shi liao xue
+史学理论	shi xue li lun
+史学史	shi xue shi
+文献学	wen xian xue
+文献考据	wen xian kao ju
+校勘学	jiao kan xue
+版本学	ban ben xue
+目录学	mu lu xue
+训诂学	xun gu xue
+古文字学	gu wen zi xue
+音韵学	yin yun xue
+金石学	jin shi xue
+考古学	kao gu xue
+历史考古学	li shi kao gu xue
+环境考古学	huan jing kao gu xue
+聚落考古	ju luo kao gu
+考古类型学	kao gu lei xing xue
+地层学	di ceng xue
+文化层	wen hua ceng
+放射性碳测年	fang she xing tan ce nian
+树轮测年	shu lun ce nian
+相对年代	xiang dui nian dai
+绝对年代	jue dui nian dai
+碳十四测年	tan shi si ce nian
+考古地层	kao gu di ceng
+遗址调查	yi zhi diao cha
+田野发掘	tian ye fa jue
+一手史料	yi shou shi liao
+二手史料	er shou shi liao
+口述史	kou shu shi
+历史叙事	li shi xu shi
+档案史料	dang an shi liao
+地方志	di fang zhi
+石刻文献	shi ke wen xian
+简牍文献	jian du wen xian
+碑刻拓片	bei ke ta pian
+出土文献	chu tu wen xian
+传世文献	chuan shi wen xian
+互证法	hu zheng fa
+历史分期	li shi fen qi
+断代史	duan dai shi
+通史	tong shi
+世界史	shi jie shi
+全球史	quan qiu shi
+比较史	bi jiao shi
+概念史	gai nian shi
+思想史	si xiang shi
+制度史	zhi du shi
+经济史	jing ji shi
+社会史	she hui shi
+文化史	wen hua shi
+技术史	ji shu shi
+环境史	huan jing shi
+微观史	wei guan shi
+日常生活史	ri chang sheng huo shi
+劳动史	lao dong shi
+城市史	cheng shi shi
+海洋史	hai yang shi
+丝绸之路	si chou zhi lu
+运河史	yun he shi
+郡县制	jun xian zhi
+分封制	fen feng zhi
+科举制	ke ju zhi
+宗法制	zong fa zhi
+赋役制度	fu yi zhi du
+均田制	jun tian zhi
+改土归流	gai tu gui liu
+海上贸易	hai shang mao yi
+朝贡体系	chao gong ti xi
+地方治理	di fang zhi li
+乡村社会	xiang cun she hui
+城市化进程	cheng shi hua jin cheng
+工业革命	gong ye ge ming
+地理大发现	di li da fa xian
+文艺复兴	wen yi fu xing
+启蒙运动	qi meng yun dong
+哲学史	zhe xue shi
+中国哲学	zhong guo zhe xue
+西方哲学	xi fang zhe xue
+科学哲学	ke xue zhe xue
+技术哲学	ji shu zhe xue
+语言哲学	yu yan zhe xue
+心灵哲学	xin ling zhe xue
+政治哲学	zheng zhi zhe xue
+分析哲学	fen xi zhe xue
+现象学	xian xiang xue
+诠释学	quan shi xue
+存在主义	cun zai zhu yi
+实用主义	shi yong zhu yi
+经验主义	jing yan zhu yi
+理性主义	li xing zhu yi
+历史唯物主义	li shi wei wu zhu yi
+辩证唯物主义	bian zheng wei wu zhu yi
+本体论	ben ti lun
+认识论	ren shi lun
+方法论	fang fa lun
+价值论	jia zhi lun
+形而上学	xing er shang xue
+辩证法	bian zheng fa
+主体性	zhu ti xing
+意向性	yi xiang xing
+自由意志	zi you yi zhi
+心身问题	xin shen wen ti
+归纳推理	gui na tui li
+演绎推理	yan yi tui li
+溯因推理	su yin tui li
+充分条件	chong fen tiao jian
+必要条件	bi yao tiao jian
+思想实验	si xiang shi yan
+反例	fan li
+反证法	fan zheng fa
+伦理学	lun li xue
+规范伦理学	gui fan lun li xue
+应用伦理学	ying yong lun li xue
+德性伦理	de xing lun li
+功利主义	gong li zhu yi
+义务论	yi wu lun
+道德判断	dao de pan duan
+分配正义	fen pei zheng yi
+程序正义	cheng xu zheng yi
+公共理性	gong gong li xing
+社会契约	she hui qi yue
+文学理论	wen xue li lun
+文学批评	wen xue pi ping
+比较文学	bi jiao wen xue
+世界文学	shi jie wen xue
+文体学	wen ti xue
+修辞学	xiu ci xue
+叙事学	xu shi xue
+接受美学	jie shou mei xue
+文学社会学	wen xue she hui xue
+互文性	hu wen xing
+叙述视角	xu shu shi jiao
+叙事时间	xu shi shi jian
+叙述者	xu shu zhe
+意识流	yi shi liu
+隐喻	yin yu
+转喻	zhuan yu
+象征主义	xiang zheng zhu yi
+现实主义	xian shi zhu yi
+浪漫主义	lang man zhu yi
+现代主义	xian dai zhu yi
+后现代主义	hou xian dai zhu yi
+古典主义	gu dian zhu yi
+文学意象	wen xue yi xiang
+口头传统	kou tou chuan tong
+民间文学	min jian wen xue
+神话叙事	shen hua xu shi
+艺术史	yi shu shi
+图像学	tu xiang xue
+形式分析	xing shi fen xi
+风格史	feng ge shi
+视觉文化	shi jue wen hua
+文化遗产	wen hua yi chan
+非物质文化遗产	fei wu zhi wen hua yi chan
+博物馆学	bo wu guan xue
+策展实践	ce zhan shi jian
+文化记忆	wen hua ji yi
+集体记忆	ji ti ji yi
+文化认同	wen hua ren tong
+普通语言学	pu tong yu yan xue
+社会语言学	she hui yu yan xue
+历史语言学	li shi yu yan xue
+心理语言学	xin li yu yan xue
+语音学	yu yin xue
+音系学	yin xi xue
+形态学	xing tai xue
+句法学	ju fa xue
+语义学	yu yi xue
+语用学	yu yong xue
+词汇学	ci hui xue
+方言学	fang yan xue
+语料库语言学	yu liao ku yu yan xue
+语用推理	yu yong tui li
+言语行为	yan yu xing wei
+会话含义	hui hua han yi
+概念隐喻	gai nian yin yu
+生成语法	sheng cheng yu fa
+认知语言学	ren zhi yu yan xue
+语法化	yu fa hua
+语音演变	yu yin yan bian
+语言接触	yu yan jie chu
+双语习得	shuang yu xi de
+话语分析	hua yu fen xi
+话语共同体	hua yu gong tong ti
