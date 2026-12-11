@@ -27,7 +27,9 @@ struct LunePersonalChoice {
     LuneFollower selected;
     std::string spelling;
     double credit = 1;
-    LuneTextPoint anchor;
+    LuneTextPoint anchor, regularAnchor;
+    bool nativeTrial = false;
+    std::string regularPrevious;
 };
 
 // Per-input-context evidence. This data never leaves memory.
@@ -35,6 +37,11 @@ class LuneRevision {
 public:
     void clear();
     bool active() const;
+    bool pendingNative() const { return !replacement_.previous.empty(); }
+    bool knownNativeField() const { return active() && !field_.empty(); }
+    bool canObserveNative() const;
+    void considerNative(LunePersonalChoice &, const fcitx::SurroundingText *) const;
+    void observeNative(const LuneDesktopSnapshot &);
     void witness(const fcitx::SurroundingText *, const LuneDesktopSnapshot *);
     void erase(const fcitx::SurroundingText *, const LuneDesktopSnapshot *);
     bool selectedRange(const fcitx::SurroundingText *, const LuneDesktopSnapshot *, LuneTextPoint * = nullptr) const;
@@ -45,7 +52,9 @@ public:
     std::string_view previous(const LuneTextPoint &) const;
     void commit(const LunePersonalChoice &, const char *text);
 private:
-    LunePersonalChoice old_;
+    LunePersonalChoice old_, replacement_;
+    std::string field_;
+    bool collapsedErase_ = false;
     std::chrono::steady_clock::time_point expiry_;
     bool witnessed_ = false, erasing_ = false, selecting_ = false;
 };

@@ -314,6 +314,31 @@ bool atPrefix(const LunePersonalChoice &old, const LuneTextPoint &now, bool enti
     return expected.compare(expected.size()-now.left.size(), now.left.size(), now.left) == 0;
 }
 
+// GTK3's IMContext can collapse a selection to either endpoint. The native
+// buffer can still establish the original word and both sides at its absolute offset.
+bool nativeWordVisible(const LunePersonalChoice &choice, const fcitx::SurroundingText *nearby) {
+    if (!nearby || !nearby->isValid() || !choice.anchor.field.empty() || choice.anchor.position < 0) return false;
+    const auto start = static_cast<unsigned>(choice.anchor.position);
+    const auto end = start + fcitx::utf8::length(choice.selected.word);
+    const auto cursor = nearby->cursor();
+    if (cursor < start || cursor > end || nearby->anchor()!=cursor || end > fcitx::utf8::length(nearby->text())) return false;
+    const char *first=fcitx_utf8_get_nth_char(nearby->text().data(), start);
+    if (nearby->text().compare(first-nearby->text().data(),choice.selected.word.size(),choice.selected.word)!=0) return false;
+    const auto offset=static_cast<size_t>(first-nearby->text().data());
+    const auto after=offset+choice.selected.word.size();
+    if (offset<choice.anchor.left.size() ||
+        nearby->text().compare(offset-choice.anchor.left.size(),choice.anchor.left.size(),choice.anchor.left)!=0 ||
+        nearby->text().compare(after,choice.anchor.right.size(),choice.anchor.right)!=0) return false;
+    return fcitx::utf8::length(choice.anchor.right)==4 || after+choice.anchor.right.size()==nearby->text().size();
+}
+
+bool accessibleCommit(const LunePersonalChoice &choice, const LuneDesktopSnapshot &snapshot) {
+    if (snapshot.field.empty() || snapshot.begin!=snapshot.end || !snapshot.nearby.isValid()) return false;
+    auto expected=choice;
+    expected.anchor.field=snapshot.field;
+    return atPrefix(expected,textPoint(&snapshot.nearby,&snapshot),true);
+}
+
 bool nearSpelling(std::string a, std::string b) {
     if (a.empty() || b.empty()) return false;
     if (a == b) return true;
@@ -375,6 +400,49 @@ bool related(const LunePersonalChoice &old, const LunePersonalChoice &next) {
 void LuneRevision::clear() { *this = {}; }
 bool LuneRevision::active() const { return !old_.previous.empty() && Clock::now()<expiry_; }
 
+bool LuneRevision::canObserveNative() const {
+    // The accessibility reader exposes at most four characters of each side.
+    return active() && fcitx::utf8::length(old_.selected.word)<=4;
+}
+
+void LuneRevision::considerNative(LunePersonalChoice &choice, const fcitx::SurroundingText *native) const {
+    if (!native || !knownNativeField() || choice.selected.word==old_.selected.word || !related(old_,choice)) return;
+    if (!nativeWordVisible(old_,native) && !(collapsedErase_ && sameAnchor(old_.anchor,choice.anchor))) return;
+    choice.nativeTrial=true;
+    choice.regularPrevious=std::move(choice.previous);
+    choice.regularAnchor=std::move(choice.anchor);
+    choice.previous=old_.previous;
+    choice.anchor=old_.anchor;
+}
+
+void LuneRevision::observeNative(const LuneDesktopSnapshot &snapshot) {
+    if (!active()) return;
+    if (!pendingNative()) {
+        if (accessibleCommit(old_,snapshot)) field_=snapshot.field;
+        return;
+    }
+    // Compare two completed application edits in the same accessibility
+    // object. Merely seeing a selection, or a collapsed GTK caret, earns nothing.
+    if (snapshot.field!=field_) { clear(); return; }
+    auto chosen=std::move(replacement_);
+    if (accessibleCommit(chosen,snapshot)) {
+        model().learn({old_.previous,chosen.selected,chosen.credit+1.0,old_.selected});
+    } else {
+        // The similar word was typed consecutively as regular text.
+        chosen.previous=chosen.regularPrevious;
+        chosen.anchor=chosen.regularAnchor;
+        if (chosen.previous.empty() || !accessibleCommit(chosen,snapshot)) { clear(); return; }
+        model().learn({chosen.previous,chosen.selected,chosen.credit,{}});
+    }
+    clear();
+    chosen.nativeTrial=false;
+    chosen.regularPrevious.clear();
+    chosen.regularAnchor={};
+    old_=std::move(chosen);
+    field_=snapshot.field;
+    expiry_=Clock::now()+std::chrono::seconds(20);
+}
+
 void LuneRevision::witness(const fcitx::SurroundingText *nearby, const LuneDesktopSnapshot *desktop) {
     if (active() && !erasing_ && atPrefix(old_, textPoint(nearby,desktop), true)) witnessed_=true;
 }
@@ -410,6 +478,9 @@ void LuneRevision::beginSelection(const fcitx::SurroundingText *nearby, const Lu
 
 bool LuneRevision::keepClientReset(const fcitx::SurroundingText *nearby, const LuneDesktopSnapshot *desktop) const {
     if (!active()) return false;
+    if (!field_.empty() && (nativeWordVisible(old_,nearby) ||
+        (pendingNative() && nativeWordVisible(replacement_,nearby)) ||
+        (collapsedErase_ && sameAnchor(old_.anchor,textPoint(nearby,desktop))))) return true;
     if (selecting_ && nearby && nearby->isValid() && (!desktop || nearby!=&desktop->nearby)) {
         auto start=std::min(nearby->cursor(),nearby->anchor()), end=std::max(nearby->cursor(),nearby->anchor());
         auto length=fcitx::utf8::length(old_.selected.word);
@@ -428,6 +499,10 @@ bool LuneRevision::keepClientReset(const fcitx::SurroundingText *nearby, const L
 
 void LuneRevision::erase(const fcitx::SurroundingText *nearby, const LuneDesktopSnapshot *desktop) {
     if (selectedRange(nearby,desktop)) { selecting_=witnessed_=erasing_=true; return; }
+    if (!field_.empty() && nativeWordVisible(old_,nearby) && (selecting_ || !atPrefix(old_,textPoint(nearby,desktop),true))) {
+        collapsedErase_=true;
+        return;
+    }
     if (selecting_ && (!erasing_ || (nearby && nearby->isValid()))) { clear(); return; }
     if (active()) {
         auto now=textPoint(nearby, desktop);
@@ -447,6 +522,10 @@ std::string_view LuneRevision::previous(const LuneTextPoint &anchor) const {
 void LuneRevision::commit(const LunePersonalChoice &choice, const char *text) {
     if (!text || choice.previous.empty() || choice.selected.word!=text || !hanWord(choice.selected.word)) {
         clear(); return;
+    }
+    if (choice.nativeTrial) {
+        replacement_=choice;
+        return;
     }
     bool revised=previous(choice.anchor)==choice.previous && old_.selected.word!=text && related(old_,choice);
     // An unrelated text inserted after deletion is not evidence for either
@@ -479,8 +558,12 @@ LunePersonalChoice lunePersonalChoice(uintptr_t id, int index, bool global, Lune
     auto anchor = textPoint(observed, desktop);
     if (revision.selectedRange(observed,desktop,&anchor)) revision.beginSelection(observed,desktop);
     auto previous = revision.previous(anchor);
-    if (previous.empty()) previous = LuneInputScope::confirmedSelection(observed);
-    if (previous.empty() || !hanWord(previous)) return {};
+    const fcitx::SurroundingText *native=nullptr;
+    if (previous.empty()) {
+        previous=LuneInputScope::confirmedSelection(observed);
+        if (observed && (!desktop || observed!=&desktop->nearby) && revision.knownNativeField()) native=observed;
+    }
+    if ((previous.empty() && !native) || (!previous.empty() && !hanWord(previous))) return {};
     auto ctx = session->context();
     const auto &segments = ctx->composition();
     if (segments.empty() || !ctx->IsComposing()) return {};
@@ -512,7 +595,10 @@ LunePersonalChoice lunePersonalChoice(uintptr_t id, int index, bool global, Lune
             phonetic = false;
         }
     }
-    if (!hanWord(result.selected.word) || !phonetic || !component) return result;
+    if (!hanWord(result.selected.word) || !phonetic || !component) {
+        revision.considerNative(result,native);
+        return result;
+    }
     std::unique_ptr<rime::Dictionary> dictionary(component->Create(rime::Ticket(session->schema(), "translator")));
     std::vector<std::string> syllables;
     if (dictionary && dictionary->Load() && dictionary->Decode(code, &syllables)) {
@@ -530,5 +616,6 @@ LunePersonalChoice lunePersonalChoice(uintptr_t id, int index, bool global, Lune
         auto full = letters(result.selected.reading).size();
         if (typed && typed < full) result.credit += 0.5 * (1.0 - double(typed) / full);
     }
+    revision.considerNative(result,native);
     return result;
 }

@@ -39,11 +39,16 @@ class X11Keys:
         self.xlib.XSetInputFocus(self.display, int(wid, 16), 2, 0)
         self.xlib.XSync(self.display, 0)
 
-    def press(self, *names):
+    def press(self, *names, shift=False):
+        modifier = self.xlib.XKeysymToKeycode(self.display, self.xlib.XStringToKeysym(b"Shift_L"))
+        if shift:
+            self.xtest.XTestFakeKeyEvent(self.display, modifier, 1, 0)
         for name in names:
             key = self.xlib.XKeysymToKeycode(self.display, self.xlib.XStringToKeysym(name.encode()))
             self.xtest.XTestFakeKeyEvent(self.display, key, 1, 0)
             self.xtest.XTestFakeKeyEvent(self.display, key, 0, 0)
+        if shift:
+            self.xtest.XTestFakeKeyEvent(self.display, modifier, 0, 0)
         self.xlib.XSync(self.display, 0)
 
     def close(self):

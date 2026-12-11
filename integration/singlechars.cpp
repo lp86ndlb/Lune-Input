@@ -18,7 +18,7 @@ namespace {
 using namespace rime;
 
 bool isHan(uint32_t c) {
-    return c == 0x3007 || (c >= 0x3400 && c <= 0x9fff) ||
+    return c == 0x3007 || (c >= 0x3400 && c <= 0x4dbf) || (c >= 0x4e00 && c <= 0x9fff) ||
            (c >= 0xf900 && c <= 0xfaff) || (c >= 0x20000 && c <= 0x323af);
 }
 

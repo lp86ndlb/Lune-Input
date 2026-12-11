@@ -25,7 +25,9 @@ def gtk_window():
     stage = -1
 
     def report(*_):
-        window.set_title(f"LuneRewrite/{stage}/{quote(fields[stage % 2].get_text())}/")
+        field = fields[stage % 2]
+        start, end = field.get_selection_bounds() or (field.get_position(), field.get_position())
+        window.set_title(f"LuneRewrite/{stage}/{quote(field.get_text())}/{start}-{end}/")
 
     def advance():
         nonlocal stage
@@ -57,6 +59,8 @@ def gtk_window():
     for field in fields:
         box.pack_start(field, False, False, 0)
         field.connect("changed", changed)
+        field.connect("notify::cursor-position", report)
+        field.connect("notify::selection-bound", report)
         field.connect("key-press-event", key)
     window.connect("destroy", Gtk.main_quit)
     window.show_all()
@@ -68,7 +72,11 @@ def browser_form(home):
     page = home / "rewrite.html"
     page.write_text("""<!doctype html><meta charset="utf-8"><input><textarea></textarea><script>
 let stage = -1, field, timer;
-function report() { document.title = "LuneRewrite/" + stage + "/" + encodeURIComponent(field.value) + "/"; }
+function report() {
+  document.title = "LuneRewrite/" + stage + "/" + encodeURIComponent(field.value) + "/" +
+                   field.selectionStart + "-" + field.selectionEnd + "/";
+}
+document.addEventListener("selectionchange", report);
 function advance() {
   const previous = field ? field.value : "";
   field = document.querySelector(++stage % 2 ? "textarea" : "input");
@@ -102,15 +110,22 @@ def exercise(label, command, prefixes, controller, database):
             hit = re.search(f"LuneRewrite/{stage}/([^/]*)/", title())
             return unquote(hit[1]) if hit else None
 
-        def choice(code, button="space"):
+        def choice(code, button="space", prefix=None):
             before = value()
+            if prefix is None:
+                prefix = before
             press(*code)
             time.sleep(.24)
             press(button)
-            wait_for(lambda: value() is not None and value() != before, 4)
-            after = value()
-            assert after.startswith(before), (label, before, after)
-            return after[len(before):]
+
+            def committed():
+                text = value()
+                if not text or text == before or not text.startswith(prefix):
+                    return ""
+                changed = text[len(prefix):]
+                return changed if all(0x3400 <= ord(char) <= 0x9fff for char in changed) else ""
+
+            return wait_for(committed, 4)
 
         def counts(word):
             if not database.exists():
@@ -119,20 +134,30 @@ def exercise(label, command, prefixes, controller, database):
                 return connection.execute("select hits,mistakes from pairs where previous=? and word=?",
                                           (previous, word)).fetchone() or (0, 0)
 
-        scenarios = ("correct-commit", "edit-preedit", "same-text-other-field")
+        scenarios = ("correct-commit", "edit-preedit", "same-text-other-field", "whole-selection", "partial-selection")
         # Learning a correction changes the next ranking for the same pair.
         # Give each scenario its own predecessor to keep its baseline independent.
         for scenario, (previous, previous_code) in zip(scenarios, prefixes, strict=True):
             if stage:
                 press("F8")
             wait_for(lambda: value() == "")
-            assert choice(previous_code) == previous
-            old = choice("zai")
-            assert len(old) == 1
+            prefix_text = choice(previous_code)
+            assert prefix_text == previous, (label, previous_code, prefix_text)
+            selecting = scenario in ("whole-selection", "partial-selection")
+            code = "qizhong" if selecting else "zai"
+            old = choice(code)
+            assert len(old) == (2 if selecting else 1), (label, code, old)
             time.sleep(.95)  # Let the actual idle worker persist this selection.
             hits, mistakes = counts(old)
             assert hits > 0, (label, previous, old)
-            if scenario == "edit-preedit":
+            prefix = None
+            if selecting:
+                size = 2 if scenario == "whole-selection" else 1
+                prefix = (previous + old)[:-size]
+                press(*(["Left"] * size), shift=True)
+                wait_for(lambda: f"/{len(prefix)}-{len(previous + old)}/" in title())
+                time.sleep(.18)  # Give the accessibility service time to report the selection.
+            elif scenario == "edit-preedit":
                 press(*"jiao")
                 time.sleep(.15)
                 press("BackSpace", "Escape")
@@ -144,10 +169,14 @@ def exercise(label, command, prefixes, controller, database):
                     wait_for(lambda: value() == previous + old)
                 press("BackSpace")
                 wait_for(lambda: value() == previous)
-            new = choice("zai", "2" if scenario == "correct-commit" else "5")
+            expect_revision = scenario in ("correct-commit", "whole-selection")
+            new = choice(code, "2" if expect_revision or selecting else "5", prefix)
             assert new != old, (label, scenario, old, new)
-            time.sleep(1.15)
-            assert counts(old)[1] - mistakes == int(scenario == "correct-commit"), (label, scenario, old, new)
+            if expect_revision:
+                wait_for(lambda: counts(old)[1] > mistakes, 5)
+            else:
+                time.sleep(1.15)
+            assert counts(old)[1] - mistakes == int(expect_revision), (label, scenario, old, new)
             stage += 1
             print(label, scenario, old, new, flush=True)
 
@@ -162,7 +191,9 @@ if __name__ == "__main__":
         wait_for(lambda: bus.name_has_owner("org.fcitx.Fcitx5"))
         controller = dbus.Interface(bus.get_object("org.fcitx.Fcitx5", "/controller"), "org.fcitx.Fcitx.Controller1")
         database = Path(os.environ["XDG_DATA_HOME"]) / "fcitx5/lune/personal/word-pairs.sqlite3"
-        exercise("Browser", browser_form(home), (("明天", "mingtian"), ("昨天", "zuotian"), ("春天", "chuntian")),
-                 controller, database)
-        exercise("GTK", [sys.executable, __file__, "--gtk-widget"], (("今天", "jintian"), ("夏天", "xiatian"),
-                                                                       ("冬天", "dongtian")), controller, database)
+        browser_cases = (("明天", "mingtian"), ("昨天", "zuotian"), ("春天", "chuntian"),
+                         ("明年", "mingnian"), ("去年", "qunian"))
+        gtk_cases = (("今天", "jintian"), ("夏天", "xiatian"), ("冬天", "dongtian"),
+                     ("今年", "jinnian"), ("明白", "mingbai"))
+        exercise("Browser", browser_form(home), browser_cases, controller, database)
+        exercise("GTK", [sys.executable, __file__, "--gtk-widget"], gtk_cases, controller, database)

@@ -226,7 +226,7 @@ index 818471d..aa9d3f5 100644
      RimeEngineConfig config_;
      std::unordered_map<std::string, std::unordered_map<std::string, bool>>
 diff --git a/src/rimestate.cpp b/src/rimestate.cpp
-index 0ad2730..fbadd51 100644
+index 0ad2730..4c90783 100644
 --- a/src/rimestate.cpp
 +++ b/src/rimestate.cpp
 @@ -5,6 +5,9 @@
@@ -251,7 +251,7 @@ index 0ad2730..fbadd51 100644
 +    if (clientReset && native) revision_.beginSelection(native, nullptr);
 +    if (!clientReset || !ic_.hasFocus() || ic_.capabilityFlags().testAny(CapabilityFlag::PasswordOrSensitive) ||
 +        !revision_.keepClientReset(native, nullptr)) revision_.clear();
-+    witness_.reset();
++    if (!revision_.pendingNative()) witness_.reset();
 +    selection_ = {};
 +    desktopContext_.reset();
      if (auto session = this->session()) {
@@ -277,7 +277,7 @@ index 0ad2730..fbadd51 100644
      auto api = engine_->api();
      if (api->is_maintenance_mode()) {
          return;
-@@ -110,6 +128,50 @@ void RimeState::selectSchema(const std::string &schema) {
+@@ -110,6 +128,53 @@ void RimeState::selectSchema(const std::string &schema) {
      api->select_schema(session(), schema.data());
  }
 
@@ -306,11 +306,14 @@ index 0ad2730..fbadd51 100644
 +
 +void RimeState::witnessCommit() {
 +    witness_.reset();
-+    if (!revision_.active() || ic_.capabilityFlags().test(CapabilityFlag::SurroundingText)) return;
++    if (!revision_.active()) return;
++    const bool native = ic_.capabilityFlags().test(CapabilityFlag::SurroundingText);
++    if (native && !revision_.canObserveNative()) return;
 +    witness_ = std::make_shared<LuneDesktopSnapshot>();
-+    engine_->desktopReader().request(ic_, witness_, [this] {
++    engine_->desktopReader().request(ic_, witness_, [this,native] {
 +        if (ic_.hasFocus() && !ic_.capabilityFlags().testAny(CapabilityFlag::PasswordOrSensitive) && witness_)
 +        {
++            if (native) { revision_.observeNative(*witness_); return; }
 +            revision_.witness(&witness_->nearby, witness_.get());
 +            revision_.beginSelection(&witness_->nearby, witness_.get());
 +        }
@@ -328,7 +331,7 @@ index 0ad2730..fbadd51 100644
  void RimeState::keyEvent(KeyEvent &event) {
      auto api = engine_->api();
      if (api->is_maintenance_mode()) {
-@@ -133,12 +195,63 @@ void RimeState::keyEvent(KeyEvent &event) {
+@@ -133,12 +198,63 @@ void RimeState::keyEvent(KeyEvent &event) {
          // IBUS_RELEASE_MASK
          intStates |= (1 << 30);
      }
@@ -393,7 +396,7 @@ index 0ad2730..fbadd51 100644
          api->free_commit(&commit);
      }
 
-@@ -160,6 +273,8 @@ void RimeState::selectCandidate(InputContext *inputContext, int idx,
+@@ -160,6 +276,8 @@ void RimeState::selectCandidate(InputContext *inputContext, int idx,
      if (!session) {
          return;
      }
@@ -402,7 +405,7 @@ index 0ad2730..fbadd51 100644
      if (global) {
          api->select_candidate(session, idx);
      } else {
-@@ -167,7 +282,13 @@ void RimeState::selectCandidate(InputContext *inputContext, int idx,
+@@ -167,7 +285,13 @@ void RimeState::selectCandidate(InputContext *inputContext, int idx,
      }
      RIME_STRUCT(RimeCommit, commit);
      if (api->get_commit(session, &commit)) {
@@ -417,7 +420,7 @@ index 0ad2730..fbadd51 100644
          api->free_commit(&commit);
      }
      updateUI(inputContext, false);
-@@ -291,8 +412,12 @@ void RimeState::updateUI(InputContext *ic, bool keyRelease) {
+@@ -291,8 +415,12 @@ void RimeState::updateUI(InputContext *ic, bool keyRelease) {
 
          RIME_STRUCT(RimeContext, context);
          if (!api->get_context(session, &context)) {
@@ -430,7 +433,7 @@ index 0ad2730..fbadd51 100644
 
          updatePreedit(ic, context);
 
-@@ -327,17 +452,27 @@ void RimeState::updateUI(InputContext *ic, bool keyRelease) {
+@@ -327,17 +455,27 @@ void RimeState::updateUI(InputContext *ic, bool keyRelease) {
      }
  }
 
