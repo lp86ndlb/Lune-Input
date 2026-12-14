@@ -60,7 +60,9 @@ int main(int argc, char **argv) {
         auto length = fcitx::utf8::lengthValidated(word);
         if (length == 0 || length > 16) continue;
         if (predicted.count(word) && length <= 8) readings.insert(word + "\t" + code);
-        if (length < 4 || model.index(word) == model.unknown()) continue;
+        // Retain lexical completions even if the model stores the expression
+        // as separate tokens. Rank those behind strongly supported compounds.
+        if (length < 4 || length > 9) continue;
         size_t syllable = 0;
         auto at = word.c_str();
         for (size_t n = 1; n <= 4 && n + 2 <= length; ++n) {
@@ -72,9 +74,12 @@ int main(int argc, char **argv) {
             auto prefix = word.substr(0, at - word.c_str());
             auto suffix = word.substr(at - word.c_str());
             if (model.index(prefix) == model.unknown() || model.index(suffix) == model.unknown()) continue;
-            const float ratio = model.singleWordScore(word) - model.singleWordScore(prefix);
+            const bool known = model.index(word) != model.unknown();
+            const float ratio = known ? model.singleWordScore(word) - model.singleWordScore(prefix) : -100.f;
             if (ratio >= -1.05f && ratio - model.singleWordScore(suffix) >= 2.0f)
                 compounds[prefix].push_back({ratio, suffix, code.substr(syllable)});
+            else if (n + 2 == length && model.singleWordScore(suffix) > -6.f)
+                compounds[prefix].push_back({-10.f + model.singleWordScore(suffix), suffix, code.substr(syllable)});
         }
     }
     std::vector<std::string> entries;
@@ -86,7 +91,7 @@ int main(int argc, char **argv) {
         std::set<std::string> seen;
         for (const auto &hit : hits) {
             if (seen.insert(hit.word).second) entries.push_back(prefix + "\t" + hit.word + "\t" + hit.reading);
-            if (seen.size() == 4) break;
+            if (seen.size() == 12) break;
         }
     }
     emitIndex("prediction", {readings.begin(), readings.end()});

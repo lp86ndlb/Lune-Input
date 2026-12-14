@@ -4,6 +4,7 @@
 #include <cstring>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 #include <rime/config.h>
 #include <rime/context.h>
@@ -68,27 +69,41 @@ bool joinsPinyin(std::string_view raw, size_t begin, size_t end,
     return false;
 }
 
-std::string spellingHint(std::string_view raw) {
-    if (raw.size() < 3) {
-        return {};
-    }
-    if (raw.size() <= maxSyllableLength) {
-        auto it = std::lower_bound(std::begin(transpositions), std::end(transpositions), raw,
-            [](const Spelling &entry, std::string_view key) { return entry.first < key; });
-        if (it != std::end(transpositions) && it->first == raw) {
-            return std::string(it->second);
+// A single adjacent swap must be inside one syllable. Both surrounding
+// fragments must already be valid pinyin. Different ways to segment the same
+// repaired spelling are fine, but conflicting repairs should not take slot 2.
+std::string correctSwap(std::string_view raw, const std::vector<bool> &prefix,
+                        const std::vector<bool> &suffix) {
+    std::string correction;
+    for (size_t start = 0; start + 3 <= raw.size(); ++start) {
+        if (!prefix[start]) continue;
+        const size_t limit = std::min(start + maxSyllableLength, raw.size());
+        for (size_t end = start + 3; end <= limit; ++end) {
+            if (!suffix[end]) continue;
+            // A final initial can be an intentional abbreviation, e.g.
+            // zheng'ze'h (正则化). Keep this reading ahead of zheng'zhe.
+            if (start > 0 && end == raw.size() && prefix[end - 1]) continue;
+            auto part = raw.substr(start, end - start);
+            auto it = std::lower_bound(std::begin(transpositions), std::end(transpositions), part,
+                [](const Spelling &entry, std::string_view key) { return entry.first < key; });
+            if (it == std::end(transpositions) || it->first != part) continue;
+            std::string repaired(raw);
+            repaired.replace(start, part.size(), it->second);
+            if (!correction.empty() && correction != repaired) return {};
+            correction = std::move(repaired);
         }
     }
+    return correction;
+}
 
-    auto first = std::adjacent_find(raw.begin(), raw.end());
-    if (first == raw.end() || std::binary_search(std::begin(protectedCodes), std::end(protectedCodes), raw)) {
+std::string spellingHint(std::string_view raw) {
+    if (raw.size() < 3 || std::binary_search(std::begin(protectedCodes), std::end(protectedCodes), raw))
         return {};
-    }
     const auto prefix = pinyinBoundaries(raw, false);
-    if (prefix.back()) {
-        return {};
-    }
+    if (prefix.back()) return {};
     const auto suffix = pinyinBoundaries(raw, true);
+    auto first = std::adjacent_find(raw.begin(), raw.end());
+    if (first == raw.end()) return correctSwap(raw, prefix, suffix);
     size_t bestEnd = std::string_view::npos;
     size_t fewestRemoved = raw.size();
     for (size_t start = first - raw.begin(); start < raw.size();) {
@@ -108,9 +123,8 @@ std::string spellingHint(std::string_view raw) {
         }
         start = end;
     }
-    if (bestEnd == std::string_view::npos) {
-        return {};
-    }
+    if (fewestRemoved == raw.size()) return correctSwap(raw, prefix, suffix);
+    if (bestEnd == std::string_view::npos) return {};
     std::string corrected(raw);
     corrected.erase(bestEnd - fewestRemoved, fewestRemoved);
     return corrected;

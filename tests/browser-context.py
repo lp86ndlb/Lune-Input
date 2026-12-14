@@ -22,6 +22,12 @@ def check():
              ("multi", "请门关上", 1, 1), ("multi", "太小了", 3, 3),
              ("single", "", 0, 0), ("multi", "", 0, 0), ("multi", "", 0, 0)]
     steps.extend([("multi", "", 0, 0), ("single", "", 0, 0), ("multi", "37分", 3, 3)])
+    steps.extend([("multi", "标定", 0, 0), ("single", "矩阵积", 2, 2),
+                  ("rich", "康", 0, 0), ("multi", "😀替换查", 2, 4)])
+    steps.extend([("multi", "器", 0, 0), ("single", "房", 0, 0), ("multi", "费", 0, 0)])
+    for markup in ("<p>你好，主任</p>", "<span>你好，</span><strong>主任</strong>",
+                   "<p>你好，</p><p>主任</p>"):
+        steps.append(("rich", "你好，主任", 3, 3, markup))
     page = home / "form.html"
     page.write_text("""<!doctype html><meta charset="utf-8"><meta name="google" content="notranslate">
 <input id="single"><textarea id="multi"></textarea><div contenteditable="true" id="rich"></div>
@@ -33,14 +39,16 @@ function report() {
   document.title = "LuneInputTest/" + index + "/" + encodeURIComponent(text) + "/";
 }
 function advance() {
-  const [id, value, start, end] = steps[++index];
+  const [id, value, start, end, markup] = steps[++index];
   field = document.getElementById(id);
   field.focus();
   if (field.isContentEditable) {
-    field.textContent = value;
+    if (markup) field.innerHTML = markup;
+    else field.textContent = value;
+    const node = markup ? field.firstChild.firstChild : field.firstChild;
     const range = document.createRange();
-    range.setStart(field.firstChild, start);
-    range.setEnd(field.firstChild, end);
+    range.setStart(node, start);
+    range.setEnd(node, end);
     getSelection().removeAllRanges();
     getSelection().addRange(range);
   } else {
@@ -88,10 +96,10 @@ advance();
 
         verify(0, "sheshidu", "℃")
         verify(1, "ban", "版")
-        verify(2, "ban", "班主任")
+        verify(2, "ban", "班主任", "space")
         verify(3, "ban", "电路板")
-        verify(4, "ban", "班主任")
-        verify(5, "ban", "😀班主任")
+        verify(4, "ban", "班主任", "space")
+        verify(5, "ban", "😀班主任", "space")
         toggle(False)
         verify(6, "ban", "版主任")
         verify(7, "ban", "电路版")
@@ -113,6 +121,19 @@ advance();
         continuation(15, "shifen", "十分", "zhong", "钟", "space")
         continuation(16, "jiqi", "机器", "xue", "学习")
         verify(17, "zhong", "37分钟", "space")
+        verify(18, "shouyan", "手眼标定", "space")
+        verify(19, "cheng", "矩阵乘积", "space")
+        verify(20, "jian", "健康", "space")
+        verify(21, "jian", "😀检查", "space")
+        settings["Settings"]().save({"lu / lü": True})
+        wait_for(lambda: "fuzz/^lv$/lu/" in yaml.safe_load(profile.read_bytes())["speller"]["algebra"], 35)
+        time.sleep(.15)
+        verify(22, "guolu", "过滤器", "space")
+        verify(23, "guolu", "锅炉房", "space")
+        verify(24, "guolu", "过路费", "space")
+        verify(25, "ban", "你好，班主任", "space")
+        verify(26, "ban", "你好，班主任", "space")
+        verify(27, "ban", "你好，办主任", "space")  # the next paragraph is unrelated
         print("浏览器真实按键验证通过，覆盖前后文、长词补全、快速连续输入、选区、密码框和联想开关。")
 
 

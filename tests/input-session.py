@@ -158,6 +158,15 @@ def check():
             move(left, "")
             move(right, "s")
 
+        # Literal table prefixes and native phrases can represent the same
+        # simplified text. The winner should retain native syllable stops.
+        for raw, expected, prefix in (("jiqirenx", "机器人学", "ji'qi'ren"),
+                                      ("womenkey", "我们可以", "wo'men'ke"),
+                                      ("xishujuz", "稀疏矩阵", "xi'shu'ju")):
+            assert type_word(raw)[0] == expected
+            move(left, prefix)
+            move(left, prefix.rsplit("'", 1)[0])
+
         assert type_word("xi'en")
         move(0xff96, "xi'")  # KP_Left
         move(0xff98, "xi'e")  # KP_Right
@@ -263,7 +272,20 @@ def check():
         for text, cursor, anchor, expected in (("电路", 2, 2, "板"), ("主任", 0, 0, "班"),
                                                ("😀电路替换", 5, 3, "板"), ("替换主任", 0, 2, "班")):
             words = ban(text, cursor, anchor)
-            assert words[:2] == [plain[0], expected] and len(set(words)) == 9, (text, words)
+            order = [expected, plain[0]] if text.endswith("主任") else [plain[0], expected]
+            assert words[:2] == order and len(set(words)) == 9, (text, words)
+        for raw, left, right, expected in (
+            ("jian", "", "查", "检"), ("jian", "", "康", "健"), ("jian", "", "议", "建"),
+            ("shouyan", "", "标定", "手眼"), ("cheng", "矩阵", "积", "乘"),
+            ("xiao", "", "率", "效"), ("wan", "", "上", "晚"),
+        ):
+            words = contextual(raw, left, right)
+            assert words[0] == expected, (raw, right, words)
+        assert contextual("ban", "", "。主任") == plain
+        assert contextual("ban", "", " 主任") == plain
+        assert contextual("ban", "", "A主任") == plain
+        assert "太小了吧" not in contextual("taixiaol", "", "吧")[:2]
+        assert contextual("taixiaoleba", "", "吧")[0] == "太小了吧"
         assert ban("电路。", 3) == plain
         assert ban("电路", 99) == plain  # invalidates a previously reported cursor
         for caps in (panel_cap, panel_cap | surrounding_cap | (1 << 36),
@@ -275,8 +297,10 @@ def check():
         ctx.SetSurroundingText("", 0, 0)
 
         initial = ui["Settings"]().values
-        assert initial["symbols"] and initial["context"]
+        assert initial["symbols"] and initial["context"] and not initial["personal"]
         assert {k for k in ui["FUZZY"] if initial[k]} == {"en / eng", "in / ing"}
+        from fuzzy_umlaut import check as check_umlaut
+        check_umlaut(ui, apply_controls, wait_for, type_word, key, contextual)
         apply_controls({"symbols": False, "c / ch": True, "en / eng": False})
         wait_for(lambda: "火车" in type_word("huoce") and "℃" not in type_word("sheshidu"))
         saved = ui["Settings"]().values
@@ -291,6 +315,7 @@ def check():
         assert not ui["Settings"]().values["context"]
         assert contextual("ba", "请", "门关上") == ordinary_ba
         assert ban("电路", 2) == plain and "火车" not in type_word("huoce")
+        assert ban("主任", 0) == plain
         assert "丰收" in type_word("fenshou")
         apply_controls({"context": True, "s / sh": False})
         wait_for(lambda: len(ban("电路", 2)) > 1 and panel()[1] == "板")
@@ -314,6 +339,9 @@ def check():
         test_suggestions()
         repairs = {
             "hsang": "shang", "shnag": "shang",
+            "hsangban": "shangban", "shnagban": "shangban",
+            "woquhsangban": "woqushangban", "woqushnag": "woqushang",
+            "wo'qu'hsang'ban": "wo'qu'shang'ban",
             "qiing": "qing", "qiiing": "qing", "qiingwen": "qingwen",
             "qiing'wen": "qing'wen", "jinnnian": "jinnian",
             "zhongguorenmiinyinhang": "zhongguorenminyinhang",
@@ -331,7 +359,9 @@ def check():
                 assert panel() == expected, (typo, corrected, panel())
                 assert key(32) == [expected[0]]
         for unchanged in ("shang", "qing", "jinnian", "zhongguo", "mama", "naan",
-                          "hello", "bidding", "qqqun", "linuxxitong", "qiingweenn"):
+                          "hello", "bidding", "qqqun", "linuxxitong", "qiingweenn",
+                          "woqushangban", "wo'qu'shang'ban", "hsangshnag", "align", "adore", "alumni",
+                          "zhengzeh", "shangzhengzeh"):
             assert all("纠错" not in word for word in type_word(unchanged)), unchanged
         for shift, code in ((0xffe1, 50), (0xffe2, 62)):
             assert type_word("hello")

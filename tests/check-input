@@ -4,9 +4,12 @@ set -eu
 root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 case "${1:-}" in
     "") suite=input-session ;;
+    --domains) suite=domain-input ;;
+    --tray) suite=tray-input ;;
     --browser) suite=browser-context ;;
+    --gtk-context) suite=gtk-context ;;
     --rewrite) suite=rewrite-clients ;;
-    *) echo 'Usage: tests/check-input [--browser|--rewrite]' >&2; exit 2 ;;
+    *) echo 'Usage: tests/check-input [--domains|--tray|--browser|--gtk-context|--rewrite]' >&2; exit 2 ;;
 esac
 fixture=$(mktemp -d)
 trap 'rm -rf "$fixture"' EXIT
@@ -23,7 +26,14 @@ if [ "$suite" != input-session ]; then
     export GTK_IM_MODULE=fcitx XMODIFIERS=@im=fcitx
     unset NO_AT_BRIDGE
 fi
-if [ "$suite" = browser-context ]; then
+if [ "$suite" = domain-input ]; then
+    /usr/bin/python3 "$root/tests/domain-input.py" --install-packs
+fi
+if [ "$suite" = domain-input ] || [ "$suite" = rewrite-clients ]; then
+    # Opt in only in this disposable profile for history and correction tests.
+    printf 'patch:\n  lune/personal_learning: true\n' > "$data/lune_preferences.yaml"
+fi
+if [ "$suite" = browser-context ] || [ "$suite" = gtk-context ]; then
     # Keep dictionary ranks identical across both contexts and both settings.
     printf 'patch:\n  translator/enable_user_dict: false\n' > "$data/lune_preferences.yaml"
 fi

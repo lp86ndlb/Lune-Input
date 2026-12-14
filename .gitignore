@@ -38,3 +38,19 @@ __pycache__/
 .vscode/
 .idea/
 .DS_Store
+
+# Keep local profiles, learning stores, archives and signing keys out of releases
+.lune-backup-*/
+personal/
+*.userdb*.txt
+*.sqlite*
+*.db
+*.db-*
+dist/
+*.tar.gz
+*.zip
+.ssh/
+id_ed25519*
+id_rsa*
+*.pem
+*.key

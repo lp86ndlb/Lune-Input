@@ -1,0 +1,41 @@
+name: Publish Lune Input
+on:
+  push:
+    tags: ['v*.*.*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Package the tagged source and verify release defaults
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="$GITHUB_REF_NAME"
+          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          git init -q
+          git fetch -q --no-tags --depth 1 "https://github.com/$GITHUB_REPOSITORY.git" "refs/tags/$tag:refs/tags/$tag"
+          commit=$(git rev-parse "refs/tags/$tag^{commit}")
+          test "$commit" = "$(git rev-parse "$GITHUB_SHA^{commit}")"
+          git show "$commit:docs/releases/$tag.md" > "$RUNNER_TEMP/notes.md"
+          test -s "$RUNNER_TEMP/notes.md"
+          git show "$commit:rime/lune_integration.yaml" | grep -Ex '  lune/personal_learning: false'
+          git ls-tree -r --name-only "$commit" > "$RUNNER_TEMP/source-files"
+          if grep -Ei '(^|/)(personal|sync|backups|build|\.ssh|\.lune-backup-[^/]*)(/|$)|\.userdb|\.sqlite|\.db($|-)|lune_preferences\.yaml|lune_import_.*\.dict\.yaml|\.(key|pem|so|log)$' "$RUNNER_TEMP/source-files"; then
+            echo 'Unexpected user data or local build output in the tag.' >&2
+            exit 1
+          fi
+          archive="Lune-Input-$tag.tar.gz"
+          git archive --format=tar.gz --prefix="Lune-Input-$tag/" "$commit" > "$archive"
+          sha256sum "$archive" > SHA256SUMS
+      - name: Publish release notes, source and checksum
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" "Lune-Input-$GITHUB_REF_NAME.tar.gz" SHA256SUMS \
+            --title "Lune Input $GITHUB_REF_NAME" --notes-file "$RUNNER_TEMP/notes.md" --verify-tag --latest

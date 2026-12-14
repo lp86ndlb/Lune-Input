@@ -11,11 +11,16 @@ struct LuneDesktopSnapshot;
 struct LuneFollower {
     std::string word;
     std::string reading;
+    double strength = 0.0;
+    unsigned contextWords = 1;
 };
 
 // Both queries use the background worker's latest published model.
 std::vector<LuneFollower> lunePersonalFollowers(std::string_view previous);
 std::vector<LuneFollower> lunePersonalRejected(std::string_view previous);
+
+// Synchronous only for explicit settings operations (flush, forget, clear).
+bool lunePersonalMaintain(std::string_view action, std::string_view previous = {}, std::string_view word = {});
 
 struct LuneTextPoint {
     int position = -1;
@@ -24,9 +29,13 @@ struct LuneTextPoint {
 
 struct LunePersonalChoice {
     std::string previous;
+    // Newest first. Persist only digests of these additional words.
+    std::vector<std::string> earlier;
     LuneFollower selected;
     std::string spelling;
     double credit = 1;
+    bool corrected = false;
+    uint64_t generation = 0;
     LuneTextPoint anchor, regularAnchor;
     bool nativeTrial = false;
     std::string regularPrevious;
@@ -37,6 +46,7 @@ class LuneRevision {
 public:
     void clear();
     bool active() const;
+    std::vector<std::string> history(std::string_view previous) const;
     bool pendingNative() const { return !replacement_.previous.empty(); }
     bool knownNativeField() const { return active() && !field_.empty(); }
     bool canObserveNative() const;

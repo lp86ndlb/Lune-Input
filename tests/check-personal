@@ -12,20 +12,22 @@ mkdir -m700 "$XDG_RUNTIME_DIR"
 "$root/scripts/install" --with-integration
 dir="$XDG_DATA_HOME/fcitx5/rime"
 rime_deployer --build "$dir" /usr/share/rime-data "$dir/build"
-# Exercise upgrading a database from the initial plain count model too.
-python3 - "$XDG_DATA_HOME/fcitx5/lune/personal/word-pairs.sqlite3" <<'MIGRATION'
+for phase in default learn restart feedback history aged disabled-user-dict; do
+    if [ "$phase" = learn ]; then
+        # Exercise upgrading a database from the initial plain count model too.
+        python3 - "$XDG_DATA_HOME/fcitx5/lune/personal/word-pairs.sqlite3" <<'MIGRATION'
 from pathlib import Path
 import sqlite3, sys
 p = Path(sys.argv[1])
+assert not p.exists(), "A fresh profile persisted personal history without consent"
 p.parent.mkdir(mode=0o700, parents=True)
 p.touch(mode=0o600)
 with sqlite3.connect(p) as db:
     db.execute("CREATE TABLE pairs(previous TEXT,word TEXT,reading TEXT,hits INTEGER,strength REAL,updated INTEGER,PRIMARY KEY(previous,word)) WITHOUT ROWID")
     db.execute("INSERT INTO pairs VALUES('旧库','保留','bao''liu',5,5,unixepoch())")
 MIGRATION
-for phase in learn restart feedback disabled-user-dict; do
-    if [ "$phase" = disabled-user-dict ]; then
-        printf 'patch:\n  translator/enable_user_dict: false\n' > "$dir/lune_preferences.yaml"
+    elif [ "$phase" = disabled-user-dict ]; then
+        printf 'patch:\n  translator/enable_user_dict: false\n  lune/personal_learning: true\n' > "$dir/lune_preferences.yaml"
         rime_deployer --build "$dir" /usr/share/rime-data "$dir/build"
     fi
     xvfb-run -a dbus-run-session -- sh -eu -c '

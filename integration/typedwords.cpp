@@ -1,6 +1,7 @@
 #include "typedwords.h"
 
 #include <algorithm>
+#include <string_view>
 #include <unordered_map>
 #include <unordered_set>
 #include <fcitx-utils/utf8.h>
@@ -37,30 +38,52 @@ bool hanWord(const std::string& word, size_t& count) {
     return count > 0;
 }
 
-// The long-word table stores literal prefixes, so Rime calls those exact table
-// hits. A native phrase covering the input can distinguish typed syllables
-// from extra characters supplied by this table.
-void preferTyped(CandidateList& front, an<Translation>& source, const Segment& segment) {
-    auto first = phraseOf(front.front());
+// Keep native phrases intact. Their syllable spans drive cursor navigation,
+// and their dictionary codes are what Rime and the personal model learn from.
+an<Translation> prepend(CandidateList& front, const an<Translation>& source) {
+    auto head = New<FifoTranslation>();
+    for (auto& word : front) head->Append(word);
+    auto result = New<UnionTranslation>();
+    *result += head;
+    *result += source;
+    return result;
+}
+
+bool isAlias(const an<Candidate>& word) {
+    auto phrase = phraseOf(word);
+    return phrase && phrase->language() && phrase->language()->name() == "local_terms";
+}
+
+// The table may supply an exact literal prefix, although it adds untyped
+// characters. Preserve the first complete native alternative in that case.
+// After simplification, two visually identical forms (機器人學 and 机器人学)
+// can also be resolved to the native phrase, even past a different homophone.
+void preferTyped(CandidateList& front, const an<Translation>& source, const Segment& segment) {
     size_t chars = 0;
-    if (!first || !first->language() || first->language()->name() != "local_terms" ||
-        !hanWord(first->text(), chars)) return;
+    if (!hanWord(front.front()->text(), chars)) return;
+    bool compared = false;
     while (front.size() < 40 && !source->exhausted()) {
-        auto candidate = source->Peek();
-        if (!candidate || candidate->end() != segment.end) break;
+        auto next = source->Peek();
+        if (!next || next->end() != segment.end) break;
+        front.push_back(next);
         source->Next();
-        front.push_back(candidate);
-        auto word = phraseOf(candidate);
+        auto word = phraseOf(next);
         if (!word || word->type() == "table" || word->type() == "completion" ||
             word->code().size() < 2 || word->spans().Count() == 0) continue;
-        // An automatically assembled sentence is weaker evidence. It may just
-        // be an unrelated homophone of a common technical term.
-        if (word->type() == "sentence" &&
-            first->text().compare(0, word->text().size(), word->text()) != 0) continue;
-        if (chars > word->code().size() || candidate->text() == front.front()->text()) {
-            std::rotate(front.begin(), front.end() - 1, front.end());
+        const auto& text = next->text();
+        const auto& winner = front.front()->text();
+        if (winner == text) {
+            front.front() = next;
+            front.pop_back();
+            return;
         }
-        break;
+        if (compared || (word->type() == "sentence" && winner.compare(0, text.size(), text) != 0))
+            continue;
+        if (chars > word->code().size()) {
+            std::rotate(front.begin(), front.end() - 1, front.end());
+            return;
+        }
+        compared = true;
     }
 }
 
@@ -101,6 +124,9 @@ bool spellingPath(const SyllableGraph& graph, const Code& code, std::vector<size
 class LearnedPrefixes {
 public:
     explicit LearnedPrefixes(const Ticket& ticket) : options_(ticket) {
+        bool enabled = true;
+        ticket.schema->config()->GetBool("translator/enable_user_dict", &enabled);
+        if (!enabled) return;
         auto *users = UserDictionary::Require("user_dictionary");
         auto *dicts = Dictionary::Require("dictionary");
         if (!users || !dicts) return;
@@ -206,36 +232,137 @@ private:
     std::unordered_set<std::string> partials_;
 };
 
-class TypedWords : public Filter {
+// User-dictionary entries are stored in the native script. Insert them
+// before simplification so partial and full spellings are displayed alike.
+class LearnedWords : public Filter {
 public:
-    explicit TypedWords(const Ticket& ticket) : Filter(ticket), learned_(Ticket(ticket.engine, "translator")) {}
+    explicit LearnedWords(const Ticket& ticket) : Filter(ticket), learned_(Ticket(ticket.engine, "translator")) {}
     bool AppliesToSegment(Segment* seg) override { return seg->HasTag("abc"); }
     an<Translation> Apply(an<Translation> source, CandidateList*) override {
         if (source->exhausted()) return source;
         auto ctx = engine_->context();
+        if (ctx->get_option("incognito_mode") || ctx->get_option("_incognito_mode")) return source;
         const auto& seg = ctx->composition().back();
-        CandidateList front{source->Peek()};
-        if (!front.front()) return source;
+        auto learned = learned_.find(ctx->input().substr(seg.start, seg.end - seg.start), seg);
+        if (learned.empty()) return source;
+        auto first = source->Peek();
+        if (!first) return source;
         source->Next();
-        preferTyped(front, source, seg);
-        const auto input = ctx->input().substr(seg.start, seg.end - seg.start);
-        auto learned = learned_.find(input, seg);
-        // Preserve the native winner and any continuation that was just moved
-        // to second place. The schema's uniquifier handles overlapping aliases.
-        front.insert(front.begin() + std::min<size_t>(front.size(), 2), learned.begin(), learned.end());
-        auto head = New<FifoTranslation>();
-        for (auto& word : front) head->Append(word);
-        auto result = New<UnionTranslation>();
-        *result += head;
-        *result += source;
-        return result;
+        learned.insert(learned.begin(), first);
+        return prepend(learned, source);
     }
 private:
     LearnedPrefixes learned_;
 };
+
+class TypedWords : public Filter {
+public:
+    explicit TypedWords(const Ticket& ticket) : Filter(ticket), umlaut_(ticket.schema->config()) {
+        if (!umlaut_.lu && !umlaut_.nu) return;
+        auto *dicts = Dictionary::Require("dictionary");
+        if (!dicts) return;
+        std::unique_ptr<Dictionary> dict(dicts->Create(Ticket(ticket.engine, "translator")));
+        if (dict && dict->Load()) table_ = dict->primary_table();
+    }
+    bool AppliesToSegment(Segment* seg) override { return seg->HasTag("abc"); }
+    an<Translation> Apply(an<Translation> source, CandidateList*) override {
+        if (source->exhausted()) return source;
+        auto first = source->Peek();
+        if (!first) return source;
+        auto *ctx = engine_->context();
+        const auto& segment = ctx->composition().back();
+        auto input = std::string_view(ctx->input()).substr(segment.start, segment.end - segment.start);
+        const bool alias = isAlias(first);
+        const bool umlaut = table_ && first->end() == segment.end &&
+            ((umlaut_.lu && input.find("lu") != input.npos) || (umlaut_.nu && input.find("nu") != input.npos));
+        if (!alias && !umlaut) return source;
+        CandidateList front{first};
+        source->Next();
+        if (alias) preferTyped(front, source, segment);
+        if (umlaut) preferExact(front, source, input);
+        return prepend(front, source);
+    }
+private:
+    // Use dictionary codes, not the displayed spelling: both 锅炉 and 过滤
+    // display guo'lu when the latter is reached through a fuzzy reading.
+    enum class Reading { Other, Exact, Umlaut };
+    Reading reading(const an<Phrase>& word, std::string_view input) const {
+        if (!word || (word->type() != "phrase" && word->type() != "user_phrase"))
+            return Reading::Other;
+        // The preceding syllable can itself be fuzzy (ping → pin in
+        // ping'lu → 频率). Follow the actual input spans, not the length of
+        // the dictionary spelling. Only a wholly exact word may move up.
+        const auto spans = word->spans();
+        if (spans.Count() != word->code().size()) return Reading::Other;
+        auto pos = word->start();
+        auto result = Reading::Exact;
+        for (auto id : word->code()) {
+            const auto next = spans.NextStop(pos);
+            if (next <= pos || next - pos > input.size()) return Reading::Other;
+            auto typed = input.substr(0, next - pos);
+            input.remove_prefix(typed.size());
+            pos = next;
+            if (typed.back() == '\'') typed.remove_suffix(1);
+            const auto token = table_->GetSyllableById(id);
+            if (umlaut_.allows(typed, token)) result = Reading::Umlaut;
+            else if (typed != token && result == Reading::Exact) result = Reading::Other;
+        }
+        return input.empty() ? result : Reading::Other;
+    }
+
+    // An exact whole word keeps slot 1, the fuzzy winner stays in slot 2.
+    // A composed sentence such as 锅炉其 must not displace 过滤器.
+    void preferExact(CandidateList& front, const an<Translation>& source, std::string_view input) const {
+        auto winner = phraseOf(front.front());
+        if (reading(winner, input) != Reading::Umlaut) return;
+        for (size_t i = 1; i < 24; ++i) {
+            if (i == front.size()) {
+                if (source->exhausted()) break;
+                auto next = source->Peek();
+                if (!next || next->end() != front.front()->end()) break;
+                front.push_back(next);
+                source->Next();
+            }
+            auto word = phraseOf(front[i]);
+            if (word && word->code().size() == winner->code().size() &&
+                reading(word, input) == Reading::Exact) {
+                std::rotate(front.begin(), front.begin() + i, front.begin() + i + 1);
+                break;
+            }
+        }
+    }
+
+    LuneUmlaut umlaut_;
+    an<Table> table_;
+};
 }  // namespace
+
+LuneUmlaut::LuneUmlaut(rime::Config *config) {
+    auto rules = config->GetList("speller/algebra");
+    for (size_t i = 0; rules && i < rules->size(); ++i) {
+        auto rule = rules->GetValueAt(i);
+        if (!rule) continue;
+        if (rule->str() == "fuzz/^lv$/lu/") lu = true;
+        if (rule->str() == "fuzz/^nv$/nu/") nu = true;
+    }
+}
+
+bool LuneUmlaut::fullReading(std::string_view typed, std::string_view reading) const {
+    while (!reading.empty()) {
+        auto split = reading.find('\'');
+        auto syllable = reading.substr(0, split);
+        auto prefix = typed.substr(0, syllable.size());
+        if (prefix != syllable && !allows(prefix, syllable)) return false;
+        typed.remove_prefix(syllable.size());
+        if (split == reading.npos) break;
+        if (!typed.empty() && typed.front() == '\'') typed.remove_prefix(1);
+        reading.remove_prefix(split + 1);
+    }
+    return typed.empty();
+}
 
 void registerLuneTypedWords() {
     registerLuneSingleChars();
+    rime::Registry::instance().Register("lune_learned_words", new rime::Component<LearnedWords>);
     rime::Registry::instance().Register("lune_typed_words", new rime::Component<TypedWords>);
 }

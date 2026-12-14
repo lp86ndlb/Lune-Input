@@ -1,0 +1,26 @@
+#!/bin/sh
+# Measure the real Fcitx frontend with a fresh dictionary on a private X display.
+set -eu
+root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+fixture=$(mktemp -d)
+trap 'rm -rf "$fixture"' EXIT
+export HOME="$fixture" XDG_CONFIG_HOME="$fixture/config" XDG_DATA_HOME="$fixture/data"
+export XDG_STATE_HOME="$fixture/state" XDG_CACHE_HOME="$fixture/cache" XDG_RUNTIME_DIR="$fixture/run"
+export XDG_SESSION_TYPE=x11 XDG_CURRENT_DESKTOP=GNOME XDG_DATA_DIRS=/usr/local/share:/usr/share
+export FCITX_X11_USE_CLIENT_SIDE_UI=1 GTK_USE_PORTAL=0 NO_AT_BRIDGE=1
+unset DBUS_SESSION_BUS_ADDRESS WAYLAND_DISPLAY IBUS_ADDRESS FCITX_CONFIG_HOME FCITX_DATA_HOME FCITX_ADDON_DIRS
+mkdir -m700 "$XDG_RUNTIME_DIR"
+touch "$fixture/lune-private-x11-test"
+"$root/scripts/install" --with-integration --with-renderer >&2
+data="$XDG_DATA_HOME/fcitx5/rime"
+printf 'patch:\n  translator/enable_user_dict: false\n' > "$data/lune_preferences.yaml"
+rime_deployer --build "$data" /usr/share/rime-data "$data/build" >"$fixture/build.log" 2>&1 || {
+    tail -15 "$fixture/build.log" >&2
+    exit 1
+}
+xvfb-run -a -s '-screen 0 1280x1024x24' dbus-run-session -- sh -eu -c '
+    fcitx5 -D >"$HOME/fcitx.log" 2>&1 &
+    daemon=$!
+    trap "kill $daemon 2>/dev/null || true; wait $daemon 2>/dev/null || true" EXIT
+    /usr/bin/python3 "$@" || { tail -15 "$HOME/fcitx.log" >&2; exit 1; }
+' test "$root/tests/quality.py" "$@"

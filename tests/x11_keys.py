@@ -18,6 +18,17 @@ def wait_for(check, seconds=10):
     raise AssertionError("Timed out waiting for the client or input method")
 
 
+def window_tree():
+    # Splash windows can disappear between XQueryTree and XGetGeometry.
+    # Retry that transient race only, within the caller's existing deadline.
+    try:
+        return subprocess.check_output(["xwininfo", "-root", "-tree"], text=True, stderr=subprocess.PIPE)
+    except subprocess.CalledProcessError as error:
+        if "Bad Drawable" in error.stderr or "Bad Window" in error.stderr:
+            return None
+        raise
+
+
 class X11Keys:
     def __init__(self):
         self.xlib = ctypes.CDLL(find_library("X11"))
@@ -73,7 +84,9 @@ def focused_client(command, title_prefix, controller, stderr=subprocess.DEVNULL)
         def window():
             if process.poll() is not None:
                 raise RuntimeError(f"{command[0]} exited before creating its window")
-            tree = subprocess.check_output(["xwininfo", "-root", "-tree"], text=True)
+            tree = window_tree()
+            if tree is None:
+                return None
             found = re.search(r'^\s*(0x[0-9a-f]+) "' + re.escape(title_prefix), tree, re.MULTILINE)
             return found and found[1]
 

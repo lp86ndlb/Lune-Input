@@ -276,7 +276,7 @@
      if (ui_->ewmh()->_NET_WM_WINDOW_TYPE_POPUP_MENU &&
          ui_->ewmh()->_NET_WM_WINDOW_TYPE) {
          xcb_ewmh_set_wm_window_type(
-@@ -41,109 +50,481 @@
+@@ -41,109 +50,488 @@
              XCB_EVENT_MASK_LEAVE_WINDOW);
  }
  
@@ -692,7 +692,14 @@
 +    std::string preedit = panel.preedit().empty()
 +        ? panel.clientPreedit().toString() : panel.preedit().toString();
 +    const bool samePreedit = preedit == lastPreedit_;
-+    const bool shorter = preedit.size() < lastPreedit_.size();
++    // Segmentation may remove apostrophes as letters are appended. Count
++    // entered characters so a new syllable cannot trigger backspace layout.
++    auto inputLength = [](const std::string &value) {
++        return std::count_if(value.begin(), value.end(), [](unsigned char c) {
++            return c != 0x27 && c != ' ' && (c & 0xc0) != 0x80;
++        });
++    };
++    const bool shorter = inputLength(preedit) < inputLength(lastPreedit_);
 +    if (!samePreedit || !sameContext || !oldVisible) {
 +        compactRow_ = sameContext && oldVisible && shorter;
 +    }
@@ -824,7 +831,7 @@
          if (atomBlur_) {
              Rect rect(0, 0, width, height);
              shrink(rect, *ui_->parent()->theme().inputPanel->blurMargin);
-@@ -179,13 +560,9 @@
+@@ -179,13 +567,9 @@
          }
      }
  
@@ -839,7 +846,7 @@
      render();
  }
  
-@@ -196,7 +573,9 @@
+@@ -196,7 +580,9 @@
      case XCB_EXPOSE: {
          auto *expose = reinterpret_cast<xcb_expose_event_t *>(event);
          if (expose->window == wid_) {
@@ -850,7 +857,7 @@
              return true;
          }
          break;
-@@ -207,6 +586,18 @@
+@@ -207,6 +593,18 @@
              break;
          }
          if (buttonPress->detail == XCB_BUTTON_INDEX_1) {
@@ -869,7 +876,7 @@
              click(buttonPress->event_x, buttonPress->event_y);
          } else if (buttonPress->detail == XCB_BUTTON_INDEX_4) {
              wheel(/*up=*/true);
-@@ -217,7 +608,7 @@
+@@ -217,7 +615,7 @@
      }
      case XCB_MOTION_NOTIFY: {
          auto *motion = reinterpret_cast<xcb_motion_notify_event_t *>(event);
@@ -878,7 +885,7 @@
              if (hover(motion->event_x, motion->event_y)) {
                  repaint();
              }
-@@ -227,7 +618,7 @@
+@@ -227,7 +625,7 @@
      }
      case XCB_LEAVE_NOTIFY: {
          auto *leave = reinterpret_cast<xcb_leave_notify_event_t *>(event);
@@ -887,7 +894,7 @@
              if (hover(-1, -1)) {
                  repaint();
              }
-@@ -239,13 +630,27 @@
+@@ -239,13 +637,27 @@
      return false;
  }
  

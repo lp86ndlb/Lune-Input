@@ -18,8 +18,7 @@ DATA = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share") / "
 PREFERENCES = DATA / "lune_preferences.yaml"
 SCHEMA = DATA / "build/luna_pinyin_simp.schema.yaml"
 PREFIX = "fcitx://config/addon/"
-# Each pair owns its two directions. The anchored finals keep an/ang
-# independent of ian/iang and uan/uang.
+# The anchored finals keep an/ang independent of ian/iang and uan/uang.
 INITIAL = "^([bpmfdtnlgkhjqxzcsryw]h?)?"
 FUZZY_GROUPS = {
     "平翘舌音": {
@@ -40,15 +39,26 @@ FUZZY_GROUPS = {
         "l / r": ("derive/^l/r/", "derive/^r/l/"),
         "eng / ong": (f"derive/{INITIAL}eng$/$1ong/", f"derive/{INITIAL}ong$/$1eng/"),
         "u / ou": (f"derive/{INITIAL}u$/$1ou/", f"derive/{INITIAL}ou$/$1u/"),
-        "u / ü（n、l）": ("derive/^([nl])u$/$1v/", "derive/^([nl])v$/$1u/"),
+    },
+    "用 u 代替 ü": {
+        "lu / lü": ("fuzz/^lv$/lu/",),
+        "nu / nü": ("fuzz/^nv$/nu/",),
     },
 }
 FUZZY = {name: pair for group in FUZZY_GROUPS.values() for name, pair in group.items()}
+# A previous switch controlled both initials in both directions. Preserve
+# those choices until the user edits the corresponding initial.
+OLD_UMLAUT = {
+    "lu / lü": ("derive/^lv$/lu/", "derive/^lu$/lv/"),
+    "nu / nü": ("derive/^nv$/nu/", "derive/^nu$/nv/"),
+}
 LEGACY_FUZZY = {
     "derive/([ei])n$/$1ng/": [FUZZY[k][0] for k in ("en / eng", "in / ing")],
     "derive/([ei])ng$/$1n/": [FUZZY[k][1] for k in ("en / eng", "in / ing")],
     "derive/^([zcs])h/$1/": [pair[0] for pair in FUZZY_GROUPS["平翘舌音"].values()],
     "derive/^([zcs])([^h])/$1h$2/": [pair[1] for pair in FUZZY_GROUPS["平翘舌音"].values()],
+    "derive/^([nl])v$/$1u/": [pair[0] for pair in OLD_UMLAUT.values()],
+    "derive/^([nl])u$/$1v/": [pair[1] for pair in OLD_UMLAUT.values()],
 }
 TABLES = {"english": "table_translator@melt_eng", "mixed": "table_translator@cn_en",
           "terms": "table_translator@local_terms"}
@@ -118,8 +128,25 @@ def enabled(value):
     return str(value).lower() in ("true", "1")
 
 
-def fuzzy_rules(rules):
-    return [item for rule in rules for item in LEGACY_FUZZY.get(rule, (rule,))]
+def fuzzy_values(rules):
+    expanded = {item for rule in rules for item in LEGACY_FUZZY.get(rule, (rule,))}
+    return {name: all(rule in expanded for rule in pair) or
+                  (name in OLD_UMLAUT and OLD_UMLAUT[name][0] in expanded)
+            for name, pair in FUZZY.items()}
+
+
+def update_fuzzy(rules, updates):
+    changed = updates.keys() & FUZZY.keys()
+    replaced = {rule for name in changed for rule in FUZZY[name] + OLD_UMLAUT.get(name, ())}
+    result = [rule for name, pair in FUZZY.items() if name in changed and updates[name] for rule in pair]
+    for rule in rules:
+        # Only split an older combined rule if this edit touches part of it.
+        parts = LEGACY_FUZZY.get(rule, ())
+        if replaced.intersection(parts):
+            result.extend(part for part in parts if part not in replaced)
+        elif rule not in replaced:
+            result.append(rule)
+    return result
 
 
 class Settings:
@@ -129,20 +156,22 @@ class Settings:
                                          "org.fcitx.Fcitx.Controller1")
         rime = self.controller.GetConfig(PREFIX + "rime")[0]
         classic = self.controller.GetConfig(PREFIX + "classicui")[0]
+        self.privacy = "LunePrivateApps" in rime
         self.integration = "LuneRawOnShift" in rime
         self.english_punctuation = all(option in rime for option in ENGLISH_PUNCTUATION.values())
         self.animation = "CandidateResizeDuration" in classic
         self.schema = schema = read_yaml(SCHEMA)
         patch = preferences()["patch"]
         tables = active("engine/translators", patch, schema, [])
-        rules = fuzzy_rules(active("speller/algebra", patch, schema, []))
+        rules = active("speller/algebra", patch, schema, [])
         self.suggestions = self.integration and "lune_suggestions" in schema.get("engine", {}).get("filters", [])
         self.values = {
+            "private_apps": str(rime.get("LunePrivateApps", "")),
             "raw": enabled(rime.get("LuneRawOnShift", False)),
             "hints": enabled(active(SCALAR["hints"], patch, schema, False)),
             "symbols": enabled(active(SCALAR["symbols"], patch, schema, False)),
             "context": enabled(active(SCALAR["context"], patch, schema, False)),
-            "personal": enabled(active(SCALAR["personal"], patch, schema, True)),
+            "personal": enabled(active(SCALAR["personal"], patch, schema, False)),
             "candidate_arrows": active(SELECTOR + "Right", patch, schema, "next_candidate") == "next_candidate",
             "single_slots": int(active(SCALAR["single_slots"], patch, schema, 3)),
             "count": int(active(SCALAR["count"], patch, schema, 9)),
@@ -150,7 +179,7 @@ class Settings:
             "apostrophe": active("speller/delimiter", patch, schema, "' ").startswith("'"),
             **{name: punctuation_value(schema, key) for name, key in PUNCTUATION.items()},
             **{name: str(rime.get(option, "Original")) for name, option in ENGLISH_PUNCTUATION.items()},
-            **{name: all(rule in rules for rule in pair) for name, pair in FUZZY.items()},
+            **fuzzy_values(rules),
             "font": str(classic["Font"]),
             "duration": int(classic.get("CandidateResizeDuration", 0)),
             **{name: table in tables for name, table in TABLES.items()},
@@ -162,7 +191,7 @@ class Settings:
         self.controller.SetConfig(PREFIX + addon, config)
 
     def save(self, updates):
-        changes = updates.keys() - {"raw", "font", "duration"} - ENGLISH_PUNCTUATION.keys()
+        changes = updates.keys() - {"raw", "font", "duration", "private_apps"} - ENGLISH_PUNCTUATION.keys()
         if changes:
             doc = preferences()
             patch = doc["patch"]
@@ -183,13 +212,9 @@ class Settings:
                     value = choice
                 for shape in ("half_shape", "full_shape"):
                     patch.setdefault(f"punctuator/{shape}/+", {})[key] = value
-            fuzzy_changes = changes & FUZZY.keys()
-            if fuzzy_changes:
-                rules = fuzzy_rules(active("speller/algebra", patch, schema, []))
-                replaced = {rule for name in fuzzy_changes for rule in FUZZY[name]}
-                added = [rule for name, pair in FUZZY.items() if name in fuzzy_changes and updates[name]
-                         for rule in pair]
-                patch["speller/algebra"] = added + [rule for rule in rules if rule not in replaced]
+            if changes & FUZZY.keys():
+                rules = active("speller/algebra", patch, schema, [])
+                patch["speller/algebra"] = update_fuzzy(rules, updates)
             if changes & TABLES.keys():
                 tables = list(active("engine/translators", patch, schema, []))
                 for name, table in TABLES.items():
@@ -203,6 +228,8 @@ class Settings:
         rime_options = {option: updates[name] for name, option in ENGLISH_PUNCTUATION.items() if name in updates}
         if "raw" in updates:
             rime_options["LuneRawOnShift"] = updates["raw"]
+        if "private_apps" in updates and self.privacy:
+            rime_options["LunePrivateApps"] = updates["private_apps"]
         if rime_options:
             self.set_config("rime", rime_options)
         classic = {key: updates[name] for name, key in (("font", "Font"), ("duration", "CandidateResizeDuration"))
@@ -251,7 +278,7 @@ class Window(Gtk.ApplicationWindow):
         self.toggle("context", "根据前后文联想", "参考光标两侧各四个字。浏览器可通过本机辅助功能接口提供当前输入框的文字。" + suggestions_tip,
                     settings.suggestions)
         self.toggle("personal", "学习个人连续选词习惯",
-                    "在本机空闲时学习相邻选词。简拼选中前两项会加权，原位删词重输会调整搭配。关闭可暂停学习与使用。",
+                    "默认关闭。开启后配合前后文联想，在本机学习相邻选词和改选。关闭后暂停记录和使用，不影响 Rime 用户词频。",
                     settings.suggestions)
         self.toggle("apostrophe", "用单引号分隔音节", "开启时显示 shu'ru'fa，关闭时使用空格。")
 
@@ -317,6 +344,8 @@ class Window(Gtk.ApplicationWindow):
         self.update_button = Gtk.Button(label="检查更新")
         self.update_button.connect("clicked", self.update_terms)
         self.row("IT 专业词库", "从清华开放中文词库获取最新版。", self.update_button)
+        from runpy import run_path
+        run_path(str(Path(__file__).with_name("lune_privacy.py")))["page"](self, DATA)
         self.refresh()
         self.show_all()
 

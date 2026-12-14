@@ -147,7 +147,26 @@ def main(phase):
         time.sleep(.2)
 
     wait(lambda: (key(0xff1b), enter("a"))[1])
-    if phase == "learn":
+    if phase in ("default", "learn"):
+        settings = runpy.run_path(str(data / "lune/settings.py"), run_name="lune_default_settings")
+        config = settings["Settings"]()
+        assert not config.values["personal"] and config.values["context"]
+        assert not (data / "rime/lune_preferences.yaml").exists()
+        # Ordinary contextual candidates work without recording these choices.
+        previous("机器", "jiqi")
+        assert enter("xue")[:2] == ["学", "学习"]
+        assert key("2") == "学习"
+        previous()
+        pick("boluo", "菠萝")
+        time.sleep(.9)
+    if phase == "default":
+        assert not database.exists()
+    elif phase == "learn":
+        # Even a pre-existing model is left untouched until explicit opt-in.
+        with sqlite3.connect(f"file:{database}?mode=ro", uri=True) as db:
+            assert db.execute("SELECT count(*) FROM pairs").fetchone() == (1,)
+            assert "mistakes" not in {row[1] for row in db.execute("PRAGMA table_info(pairs)")}
+        set_training(True)
         starting = after_previous()
         assert "菠萝" not in starting[:2], starting
         key(0xff1b)
@@ -240,6 +259,63 @@ def main(phase):
         time.sleep(.85)
         assert stat("项目", "其中")[2] == 2
         assert stat("前面", "是")[2] == 0
+    elif phase == "history":
+        # A word always erased and corrected has no net positive support,
+        # even when its short-lived avoidance has completely decayed.
+        for count in range(1, 5):
+            edit("雪花", "xuehua", "苹果", "pingguo", "英国", "yingguo")
+            wait(lambda: stat("雪花", "苹果") and stat("雪花", "苹果")[2] == count)
+            old = stat("雪花", "苹果")
+            assert old[0] == count and old[1] == 0 and old[3] >= min(3, count) - .01, old
+        # Filling an existing gap must not turn the missing character into a
+        # standalone continuation for an entirely different sentence.
+        for _ in range(2):
+            key(0xff1b)
+            ctx.Reset()
+            ctx.SetSurroundingText("习", 0, 0)
+            pick("jiqi", "机器")
+            ctx.SetSurroundingText("机器习", 2, 2)
+            pick("xue", "学")
+            ctx.SetSurroundingText("机器学习", 3, 3)
+        time.sleep(.9)
+        assert stat("机器", "学") is None
+
+        def chain(first, following, last=None):
+            previous(*first)
+            text = first[0]
+            for word, code in following:
+                pick(code, word)
+                text += word
+                ctx.SetSurroundingText(text, len(text), len(text))
+            if last:
+                pick(*last)
+            else:
+                return enter("bo")
+
+        # The same two most recent words have different continuations after
+        # two different first words. Choose an unambiguous synthetic pairing.
+        common = [("今天", "jintian"), ("彩虹", "caihong")]
+        blue = ("蓝色", "lanse")
+        green = ("绿色", "lvse")
+        for _ in range(3):
+            chain(blue, common, ("boluo", "菠萝"))
+        for _ in range(2):
+            chain(green, common, ("bolun", "驳论"))
+        wait(lambda: stat("彩虹", "驳论") and stat("彩虹", "驳论")[0] == 2)
+        for prefix, expected in ((blue, "菠萝"), (green, "驳论")):
+            words = chain(prefix, common)
+            assert expected in words[:2], (prefix, words)
+        # Two-word back-off for an unseen initial choice.
+        assert "菠萝" in chain(("红色", "hongse"), common)[:2]
+        with sqlite3.connect(database) as db:
+            entries = db.execute("select previous,word,hits from pairs where previous like '彩虹%'").fetchall()
+            assert len(entries) == 6, entries
+            assert all("今天" not in key and "绿色" not in key and "蓝色" not in key for key, _, _ in entries)
+            db.execute("UPDATE pairs SET updated=updated-86400*90 WHERE previous='雪花' AND word='苹果'")
+    elif phase == "aged":
+        previous("雪花", "xuehua")
+        assert "苹果" not in enter("ping")[:2]
+        assert stat("雪花", "苹果")[:3] == (4, 0, 4)
     else:
         assert "菠萝" not in after_previous()[:2]
         key(0xff1b)

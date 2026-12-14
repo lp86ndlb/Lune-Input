@@ -1,8 +1,9 @@
 patch:
   engine/processors/@before 0: lune_caret_boundary
   # The standard simplified schema starts with simplifier, uniquifier.
-  engine/filters/@before 0: lune_typed_words
-  engine/filters/@after 0: lune_suggestions
+  engine/filters/@before 0: lune_learned_words
+  engine/filters/@after 0: lune_typed_words
+  engine/filters/@after 1: lune_suggestions
   engine/filters/+:
     - lune_spelling
     - lune_single_chars
@@ -10,6 +11,6 @@ patch:
   lune/spelling_hints: true
   lune/symbol_candidates: true
   lune/context_candidates: true
-  lune/personal_learning: true
+  lune/personal_learning: false
   lune/symbols:
     __include: lune_symbol_words:/symbols

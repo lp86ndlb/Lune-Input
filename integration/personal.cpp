@@ -4,17 +4,21 @@
 #include "desktopcontext.h"
 
 #include <algorithm>
+#include <atomic>
 #include <chrono>
-#include <cmath>
 #include <condition_variable>
 #include <cstdlib>
 #include <deque>
 #include <filesystem>
+#include <future>
 #include <memory>
 #include <mutex>
 #include <string>
 #include <thread>
 #include <unordered_map>
+#include <unordered_set>
+#include <utility>
+#include <glib.h>
 #include <fcntl.h>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -30,20 +34,33 @@
 
 namespace {
 using Clock = std::chrono::steady_clock;
-using Index = std::unordered_map<std::string, std::vector<LuneFollower>>;
-struct IndexSnapshot {
-    Index next;
-    Index rejected;
-};
-struct Observation {
-    std::string previous;
-    LuneFollower selected;
-    double credit;
-    LuneFollower replaced;
-};
-using Batch = std::deque<Observation>;
+using Followers = std::vector<LuneFollower>;
+using Keys = std::vector<std::string>;
 using Database = std::unique_ptr<sqlite3, decltype(&sqlite3_close_v2)>;
 using Statement = std::unique_ptr<sqlite3_stmt, decltype(&sqlite3_finalize)>;
+
+struct Observation {
+    Keys keys;
+    LuneFollower selected, replaced;
+    double credit, revoked;
+    bool correctedReplacement;
+};
+using Batch = std::deque<Observation>;
+std::atomic<uint64_t> generation = 1;
+
+Keys contextKeys(std::string_view previous, const Keys &earlier) {
+    Keys result{std::string(previous)};
+    std::string prefix;
+    for (const auto &word : earlier) {
+        // A delimiter preserves word boundaries. Only the most recent word
+        // stays readable, so the same pair can be managed across all contexts.
+        prefix += word + "\t";
+        auto digest = g_compute_checksum_for_string(G_CHECKSUM_SHA256, prefix.c_str(), prefix.size());
+        result.push_back(result.front() + "\t" + digest);
+        g_free(digest);
+    }
+    return result;
+}
 
 bool hanWord(std::string_view word) {
     if (word.empty() || word.size() > 64 || fcitx::utf8::lengthValidated(word) > 16) return false;
@@ -77,20 +94,22 @@ Database openDatabase(const std::filesystem::path &path) {
     if (error || chmod(path.parent_path().c_str(), 0700) != 0) return db;
     const int file = open(path.c_str(), O_CREAT | O_RDWR | O_CLOEXEC | O_NOFOLLOW, 0600);
     if (file < 0) return db;
+    bool privateFile = fchmod(file, 0600) == 0;
     close(file);
+    if (!privateFile) return db;
     sqlite3 *raw = nullptr;
     int rc = sqlite3_open_v2(path.c_str(), &raw, SQLITE_OPEN_READWRITE | SQLITE_OPEN_NOMUTEX, nullptr);
     db.reset(raw);
     if (rc == SQLITE_OK) {
         sqlite3_busy_timeout(db.get(), 500);
-        if (execute(db.get(), "BEGIN IMMEDIATE") &&
+        if (execute(db.get(), "PRAGMA secure_delete=ON") && execute(db.get(), "BEGIN IMMEDIATE") &&
             execute(db.get(), "CREATE TABLE IF NOT EXISTS pairs (previous TEXT NOT NULL, word TEXT NOT NULL,"
                 "reading TEXT NOT NULL, hits INTEGER NOT NULL, strength REAL NOT NULL, updated INTEGER NOT NULL,"
                 "mistakes INTEGER NOT NULL DEFAULT 0,aversion REAL NOT NULL DEFAULT 0,replacements INTEGER NOT NULL DEFAULT 0,avoid_reading TEXT NOT NULL DEFAULT '',"
                 "PRIMARY KEY(previous,word)) WITHOUT ROWID")) {
             bool ready = true;
             // Upgrade personal data written by the initial count-only model.
-            for (const auto &column : {"mistakes INTEGER", "aversion REAL", "replacements INTEGER"}) {
+            for (const auto &column : {"mistakes INTEGER", "aversion REAL", "replacements INTEGER", "prior_aversion REAL"}) {
                 std::string definition(column), name = definition.substr(0, definition.find(' '));
                 if (sqlite3_table_column_metadata(db.get(), nullptr, "pairs", name.c_str(), nullptr, nullptr,
                                                    nullptr, nullptr, nullptr) != SQLITE_OK) {
@@ -100,7 +119,8 @@ Database openDatabase(const std::filesystem::path &path) {
             if (sqlite3_table_column_metadata(db.get(), nullptr, "pairs", "avoid_reading", nullptr, nullptr,
                                                nullptr, nullptr, nullptr) != SQLITE_OK)
                 ready &= execute(db.get(), "ALTER TABLE pairs ADD COLUMN avoid_reading TEXT NOT NULL DEFAULT ''");
-            if (ready && execute(db.get(), "COMMIT")) return db;
+            if (ready && execute(db.get(), "CREATE INDEX IF NOT EXISTS pairs_recent ON pairs(updated DESC)") &&
+                execute(db.get(), "COMMIT")) return db;
             execute(db.get(), "ROLLBACK");
         }
     }
@@ -115,64 +135,75 @@ Statement prepare(sqlite3 *db, const char *sql) {
 }
 
 bool updateCounts(sqlite3 *db, const Batch &batch) {
-    // Older choices retain half their weight after 45 days. Only actual
-    // commits reach this upsert; displaying an alternative earns no credit.
+    // Keep the physical hit count separate from accepted support. Save the
+    // previous aversion so an immediate correction also rolls back forgiveness.
     auto insert = prepare(db, "INSERT INTO pairs(previous,word,reading,hits,strength,updated,replacements) "
-        "VALUES(?1,?2,?3,1,?4,unixepoch(),?5) "
-        "ON CONFLICT(previous,word) DO UPDATE SET "
+        "VALUES(?1,?2,?3,1,?4,unixepoch(),?5) ON CONFLICT(previous,word) DO UPDATE SET "
         "reading=CASE WHEN excluded.reading='' THEN reading ELSE excluded.reading END,hits=hits+1,"
         "strength=excluded.strength+strength/(1.0+max(0,excluded.updated-updated)/3888000.0),"
-        "replacements=replacements+excluded.replacements,aversion=max(0,aversion-1),updated=excluded.updated");
+        "replacements=replacements+excluded.replacements,"
+        "prior_aversion=aversion/(1.0+max(0,excluded.updated-updated)/604800.0),"
+        "aversion=max(0,aversion/(1.0+max(0,excluded.updated-updated)/604800.0)-1),updated=excluded.updated");
     auto deduct = prepare(db, "UPDATE pairs SET mistakes=mistakes+1, avoid_reading=?3, "
-        "strength=max(0,strength/(1.0+max(0,unixepoch()-updated)/3888000.0)-0.5),"
-        "aversion=min(3,1+aversion/(1.0+max(0,unixepoch()-updated)/604800.0)),updated=unixepoch() "
-        "WHERE previous=?1 AND word=?2");
+        "strength=max(0,(strength-?4)/(1.0+max(0,unixepoch()-updated)/3888000.0)-0.5),"
+        "replacements=max(0,replacements-?5),"
+        "aversion=min(3,1+prior_aversion/(1.0+max(0,unixepoch()-updated)/604800.0)),updated=unixepoch() "
+        "WHERE previous=?1 AND word=?2 AND hits>mistakes");
     if (!insert || !deduct || !execute(db, "BEGIN IMMEDIATE")) return false;
     for (const auto &item : batch) {
-        sqlite3_bind_text(insert.get(), 1, item.previous.c_str(), -1, SQLITE_TRANSIENT);
-        sqlite3_bind_text(insert.get(), 2, item.selected.word.c_str(), -1, SQLITE_TRANSIENT);
-        sqlite3_bind_text(insert.get(), 3, item.selected.reading.c_str(), -1, SQLITE_TRANSIENT);
-        sqlite3_bind_double(insert.get(), 4, item.credit);
-        sqlite3_bind_int(insert.get(), 5, !item.replaced.word.empty());
-        if (!item.replaced.word.empty()) {
-            sqlite3_bind_text(deduct.get(), 1, item.previous.c_str(), -1, SQLITE_TRANSIENT);
-            sqlite3_bind_text(deduct.get(), 2, item.replaced.word.c_str(), -1, SQLITE_TRANSIENT);
-            sqlite3_bind_text(deduct.get(), 3, item.replaced.reading.c_str(), -1, SQLITE_TRANSIENT);
-            if (sqlite3_step(deduct.get()) != SQLITE_DONE) {
+        for (const auto &key : item.keys) {
+            auto apply = [&](sqlite3_stmt *stmt, const LuneFollower &word, double credit, bool correction) {
+                sqlite3_bind_text(stmt, 1, key.c_str(), -1, SQLITE_TRANSIENT);
+                sqlite3_bind_text(stmt, 2, word.word.c_str(), -1, SQLITE_TRANSIENT);
+                sqlite3_bind_text(stmt, 3, word.reading.c_str(), -1, SQLITE_TRANSIENT);
+                sqlite3_bind_double(stmt, 4, credit);
+                sqlite3_bind_int(stmt, 5, correction);
+                bool done = sqlite3_step(stmt) == SQLITE_DONE;
+                sqlite3_reset(stmt);
+                return done;
+            };
+            const bool revised = !item.replaced.word.empty();
+            if ((revised && !apply(deduct.get(), item.replaced, item.revoked, item.correctedReplacement)) ||
+                !apply(insert.get(), item.selected, item.credit, revised)) {
                 execute(db, "ROLLBACK");
                 return false;
             }
-            sqlite3_reset(deduct.get());
         }
-        if (sqlite3_step(insert.get()) != SQLITE_DONE) {
-            execute(db, "ROLLBACK");
-            return false;
-        }
-        sqlite3_reset(insert.get());
     }
     if (execute(db, "COMMIT")) return true;
     execute(db, "ROLLBACK");
     return false;
 }
 
-std::unique_ptr<IndexSnapshot> readModel(sqlite3 *db) {
-    auto query = prepare(db, "SELECT previous,word,reading,strength/(1.0+max(0,unixepoch()-updated)/3888000.0) AS score, "
+struct Context {
+    Followers accepted, rejected;
+    Clock::time_point refreshAfter = Clock::now() + std::chrono::minutes(30);
+};
+
+// Each query is local to one changed or newly requested context. The worker
+// uses the primary key and never sorts the entire history after a keystroke.
+Statement readStatement(sqlite3 *db) {
+    return prepare(db, "SELECT word,reading,strength/(1.0+max(0,unixepoch()-updated)/3888000.0) AS score,"
         "aversion/(1.0+max(0,unixepoch()-updated)/604800.0) AS avoid,avoid_reading FROM pairs "
-        "WHERE ((hits>=2 OR replacements>0) AND score>=1.25) OR avoid>=0.60 "
-        "ORDER BY score DESC, updated DESC, word LIMIT 65536");
-    if (!query) return {};
-    auto index = std::make_unique<IndexSnapshot>();
-    int rc;
-    while ((rc = sqlite3_step(query.get())) == SQLITE_ROW) {
-        auto col = [&](int i) { return reinterpret_cast<const char *>(sqlite3_column_text(query.get(), i)); };
-        if (sqlite3_column_double(query.get(), 4) >= 0.60) {
-            index->rejected[col(0)].push_back({col(1),col(5)});
-        } else {
-            auto &options = index->next[col(0)];
-            if (options.size() < 32) options.push_back({col(1), col(2)});
-        }
-    }
-    return rc == SQLITE_DONE ? std::move(index) : nullptr;
+        "WHERE previous=?1 AND (((hits-mistakes>=2 OR (hits>mistakes AND replacements>0)) AND score>=1.25) "
+        "OR avoid>=0.60) ORDER BY score DESC,updated DESC,word LIMIT 64");
+}
+
+struct Maintenance {
+    std::string action, previous, word;
+    std::promise<bool> finished;
+};
+
+bool removeHistory(sqlite3 *db, const Maintenance &command) {
+    if (command.action == "clear") return execute(db, "DELETE FROM pairs");
+    // A TAB starts the hash for longer contexts. The range excludes all
+    // other whole words that happen to start with the same characters.
+    auto stmt = prepare(db, "DELETE FROM pairs WHERE word=?2 AND "
+        "(previous=?1 OR (previous>=?1||char(9) AND previous<?1||char(10)))");
+    if (!stmt) return false;
+    sqlite3_bind_text(stmt.get(), 1, command.previous.c_str(), -1, SQLITE_TRANSIENT);
+    sqlite3_bind_text(stmt.get(), 2, command.word.c_str(), -1, SQLITE_TRANSIENT);
+    return sqlite3_step(stmt.get()) == SQLITE_DONE;
 }
 
 class PersonalModel {
@@ -184,70 +215,185 @@ public:
         worker_.join();
     }
 
-    std::vector<LuneFollower> lookup(std::string_view previous) {
+    Followers lookup(const Keys &keys, bool rejected) {
+        Followers result;
+        std::unordered_set<std::string> decided;
         std::lock_guard lock(mutex_);
         if (!pending_.empty()) idle_ = Clock::now();
-        auto it = index_->next.find(std::string(previous));
-        return it == index_->next.end() ? std::vector<LuneFollower>{} : it->second;
+        // The longest confirmed history wins ties for a particular word.
+        // A confidently accepted long context can override a generic rejection.
+        for (auto depth = keys.size(); depth > 0; --depth) {
+            const auto &key = keys[depth-1];
+            auto it = cache_.find(key);
+            if ((it == cache_.end() || it->second.refreshAfter <= Clock::now()) &&
+                misses_.size() < 256 && misses_.insert(key).second) wake_.notify_one();
+            if (it == cache_.end()) continue;
+            const auto &group = it->second;
+            for (const auto &hit : rejected ? group.rejected : group.accepted) {
+                if (decided.insert(hit.word).second) {
+                    result.push_back(hit);
+                    result.back().contextWords = static_cast<unsigned>(depth);
+                }
+            }
+            for (const auto &hit : rejected ? group.accepted : group.rejected) decided.insert(hit.word);
+        }
+        return result;
     }
-    std::vector<LuneFollower> rejected(std::string_view previous) {
-        std::lock_guard lock(mutex_);
-        auto it = index_->rejected.find(std::string(previous));
-        return it == index_->rejected.end() ? std::vector<LuneFollower>{} : it->second;
-    }
-    void learn(const Observation &item) {
+
+    void learn(const LunePersonalChoice &choice, const LunePersonalChoice *replaced) {
+        Observation item{contextKeys(choice.previous, choice.earlier), choice.selected,
+                         replaced ? replaced->selected : LuneFollower{}, choice.credit,
+                         replaced ? replaced->credit : 0.0, replaced && replaced->corrected};
         {
             std::lock_guard lock(mutex_);
-            pending_.push_back(item);
+            pending_.push_back(std::move(item));
+            if (pending_.size() > 4096) pending_.pop_front();
             idle_ = Clock::now();
         }
         wake_.notify_one();
     }
-private:
-    void refresh(sqlite3 *db) {
-        if (auto updated = readModel(db)) {
+
+    bool maintain(Maintenance request) {
+        auto finished = request.finished.get_future();
+        {
             std::lock_guard lock(mutex_);
-            index_.swap(updated);
+            if (stopping_ || command_) return false;
+            command_ = std::make_unique<Maintenance>(std::move(request));
         }
+        wake_.notify_one();
+        return finished.get();
     }
+
+private:
+    void refresh(sqlite3_stmt *stmt, const std::string &key) {
+        Context context;
+        if (stmt) {
+            sqlite3_bind_text(stmt, 1, key.c_str(), -1, SQLITE_TRANSIENT);
+            int rc;
+            while ((rc = sqlite3_step(stmt)) == SQLITE_ROW) {
+                auto text = [&](int i) {
+                    auto value = reinterpret_cast<const char *>(sqlite3_column_text(stmt, i));
+                    return value ? value : "";
+                };
+                if (!hanWord(text(0))) continue;
+                double avoid = sqlite3_column_double(stmt, 3);
+                if (avoid >= 0.60) context.rejected.push_back({text(0), text(4), avoid});
+                else if (context.accepted.size() < 32)
+                    context.accepted.push_back({text(0), text(1), sqlite3_column_double(stmt, 2)});
+            }
+            sqlite3_reset(stmt);
+            if (rc != SQLITE_DONE) return;
+        }
+        std::lock_guard lock(mutex_);
+        if (!cache_.count(key)) {
+            if (order_.size() >= 8192) {
+                cache_.erase(order_.front());
+                order_.pop_front();
+            }
+            order_.push_back(key);
+        }
+        cache_[key] = std::move(context);
+        misses_.erase(key);
+    }
+
     void run() {
         const auto path = storagePath();
         Database db(nullptr, sqlite3_close_v2);
         std::error_code error;
         if (std::filesystem::is_regular_file(path, error)) db = openDatabase(path);
-        if (db) refresh(db.get());
+        auto query = db ? readStatement(db.get()) : Statement(nullptr, sqlite3_finalize);
+        if (query) {
+            // Prewarm recent contexts. Older rows remain available on demand.
+            auto recent = prepare(db.get(), "SELECT previous FROM pairs ORDER BY updated DESC LIMIT 512");
+            std::unordered_set<std::string> warmed;
+            while (recent && sqlite3_step(recent.get()) == SQLITE_ROW) {
+                auto key = reinterpret_cast<const char *>(sqlite3_column_text(recent.get(), 0));
+                if (key && warmed.insert(key).second) refresh(query.get(), key);
+            }
+        }
         for (;;) {
             Batch batch;
+            std::unordered_set<std::string> dirty;
+            std::unique_ptr<Maintenance> command;
             bool stop;
             {
                 std::unique_lock lock(mutex_);
-                wake_.wait(lock, [&] { return stopping_ || !pending_.empty(); });
-                while (!stopping_ && pending_.size() < 256 &&
+                wake_.wait(lock, [&] { return stopping_ || command_ || !pending_.empty() || !misses_.empty(); });
+                while (!stopping_ && !command_ && misses_.empty() && pending_.size() < 256 &&
                        Clock::now() < idle_ + std::chrono::milliseconds(650))
                     wake_.wait_until(lock, idle_ + std::chrono::milliseconds(650));
                 stop = stopping_;
-                if (pending_.empty() && stop) return;
-                batch.swap(pending_);
+                command = std::move(command_);
+                dirty.swap(misses_);
+                if (stop || command || pending_.size() >= 256 ||
+                    Clock::now() >= idle_ + std::chrono::milliseconds(650))
+                    batch.swap(pending_);
             }
-            if (!db) db = openDatabase(path);
-            if (db && updateCounts(db.get(), batch)) {
-                refresh(db.get());
-            } else if (!stop) {
-                // Keep recent unsaved observations across a temporary lock or
-                // full disk. Bound memory if the location stays unwritable.
-                std::unique_lock lock(mutex_);
+            const bool clear = command && command->action == "clear";
+            const bool forget = command && command->action == "forget";
+            // An absent file means an empty profile. A locked or inaccessible
+            // database is different: retry on the next miss, never cache emptiness.
+            bool absent = !db && std::filesystem::symlink_status(path, error).type()
+                                    == std::filesystem::file_type::not_found;
+            if (!db && (!absent || (!clear && !batch.empty()))) {
+                db = openDatabase(path);
+                if (db) absent = false;
+            }
+            if (db && !query) query = readStatement(db.get());
+            bool success = clear || batch.empty() || (db && updateCounts(db.get(), batch));
+            if (success && !clear) {
+                for (const auto &item : batch) dirty.insert(item.keys.begin(), item.keys.end());
+                batch.clear();
+            }
+            if (clear || forget) {
+                // A clear should not briefly persist unflushed input. On failure
+                // keep all pending observations so the user can safely retry.
+                success = success && (absent || (db && removeHistory(db.get(), *command)));
+                if (success) {
+                    std::lock_guard lock(mutex_);
+                    ++generation;
+                    if (clear) {
+                        cache_.clear();
+                        order_.clear();
+                        dirty.clear();
+                    } else {
+                        const auto prefix = command->previous + "\t";
+                        for (auto &[key, context] : cache_) {
+                            if (key != command->previous && key.compare(0, prefix.size(), prefix)) continue;
+                            for (auto *list : {&context.accepted, &context.rejected}) {
+                                list->erase(std::remove_if(list->begin(), list->end(), [&](const auto &hit) {
+                                    return hit.word == command->word;
+                                }), list->end());
+                            }
+                        }
+                    }
+                }
+            }
+            if (!success && !stop && !batch.empty()) {
+                std::lock_guard lock(mutex_);
                 pending_.insert(pending_.begin(), std::make_move_iterator(batch.begin()),
                                 std::make_move_iterator(batch.end()));
                 while (pending_.size() > 4096) pending_.pop_front();
-                wake_.wait_for(lock, std::chrono::seconds(2), [&] { return stopping_; });
             }
+            if (query || absent) {
+                for (const auto &key : dirty) refresh(query.get(), key);
+            }
+            if (command) command->finished.set_value(success && (db || absent));
             if (stop) return;
+            if (!success || (!query && !absent)) {
+                std::unique_lock lock(mutex_);
+                wake_.wait_for(lock, std::chrono::seconds(2), [&] { return stopping_ || command_; });
+            }
         }
     }
+
     std::mutex mutex_;
     std::condition_variable wake_;
-    std::unique_ptr<IndexSnapshot> index_ = std::make_unique<IndexSnapshot>();
+    std::unordered_map<std::string, Context> cache_;
+    std::unordered_set<std::string> misses_;
+    std::deque<std::string> order_;
     Batch pending_;
+    std::unique_ptr<Maintenance> command_;
     Clock::time_point idle_;
     bool stopping_ = false;
     std::thread worker_;
@@ -257,14 +403,26 @@ PersonalModel &model() {
     static PersonalModel instance;
     return instance;
 }
+
+Keys predictionKeys(std::string_view previous) {
+    auto revision = LuneInputScope::revision();
+    return contextKeys(previous, revision ? revision->history(previous) : Keys{});
+}
 } // namespace
 
+bool lunePersonalMaintain(std::string_view action, std::string_view previous, std::string_view word) {
+    if (action == "forget") {
+        if (!hanWord(previous) || !hanWord(word)) return false;
+    } else if (action != "flush" && action != "clear") return false;
+    return model().maintain({std::string(action), std::string(previous), std::string(word), {}});
+}
+
 std::vector<LuneFollower> lunePersonalFollowers(std::string_view previous) {
-    return previous.empty() ? std::vector<LuneFollower>{} : model().lookup(previous);
+    return previous.empty() ? Followers{} : model().lookup(predictionKeys(previous), false);
 }
 
 std::vector<LuneFollower> lunePersonalRejected(std::string_view previous) {
-    return previous.empty() ? std::vector<LuneFollower>{} : model().rejected(previous);
+    return previous.empty() ? Followers{} : model().lookup(predictionKeys(previous), true);
 }
 
 namespace {
@@ -398,7 +556,18 @@ bool related(const LunePersonalChoice &old, const LunePersonalChoice &next) {
 } // namespace
 
 void LuneRevision::clear() { *this = {}; }
-bool LuneRevision::active() const { return !old_.previous.empty() && Clock::now()<expiry_; }
+bool LuneRevision::active() const {
+    return !old_.previous.empty() && old_.generation == generation && Clock::now() < expiry_;
+}
+
+std::vector<std::string> LuneRevision::history(std::string_view previous) const {
+    if (!active()) return {};
+    if (erasing_ && old_.previous == previous) return old_.earlier;
+    if (old_.selected.word != previous) return {};
+    Keys result{old_.previous};
+    if (!old_.earlier.empty()) result.push_back(old_.earlier.front());
+    return result;
+}
 
 bool LuneRevision::canObserveNative() const {
     // The accessibility reader exposes at most four characters of each side.
@@ -426,13 +595,16 @@ void LuneRevision::observeNative(const LuneDesktopSnapshot &snapshot) {
     if (snapshot.field!=field_) { clear(); return; }
     auto chosen=std::move(replacement_);
     if (accessibleCommit(chosen,snapshot)) {
-        model().learn({old_.previous,chosen.selected,chosen.credit+1.0,old_.selected});
+        chosen.earlier = old_.earlier;
+        chosen.credit += 1.0;
+        chosen.corrected = true;
+        model().learn(chosen, &old_);
     } else {
         // The similar word was typed consecutively as regular text.
         chosen.previous=chosen.regularPrevious;
         chosen.anchor=chosen.regularAnchor;
         if (chosen.previous.empty() || !accessibleCommit(chosen,snapshot)) { clear(); return; }
-        model().learn({chosen.previous,chosen.selected,chosen.credit,{}});
+        model().learn(chosen, nullptr);
     }
     clear();
     chosen.nativeTrial=false;
@@ -530,20 +702,29 @@ void LuneRevision::commit(const LunePersonalChoice &choice, const char *text) {
     bool revised=previous(choice.anchor)==choice.previous && old_.selected.word!=text && related(old_,choice);
     // An unrelated text inserted after deletion is not evidence for either
     // direction of a revision. Ordinary adjacency is learned separately.
-    if (!erasing_ || revised || old_.selected.word==text) {
-        model().learn({choice.previous,choice.selected,choice.credit+(revised?1.0:0.0),
-                       revised?old_.selected:LuneFollower{}});
+    auto accepted = choice;
+    if (revised) {
+        accepted.earlier = old_.earlier;
+        accepted.credit += 1.0;
+        accepted.corrected = true;
+    }
+    if (!erasing_ || revised || old_.selected.word == text)
+        model().learn(accepted, revised ? &old_ : nullptr);
+    else {
+        clear();
+        return;
     }
     clear();
     if (choice.anchor.position>=0) {
-        old_=choice;
+        old_ = std::move(accepted);
         expiry_=Clock::now()+std::chrono::seconds(20);
     }
 }
 
 bool lunePersonalEnabled(rime::Schema *schema, rime::Context *context) {
     if (!schema || !context || context->get_option("incognito_mode") || context->get_option("_incognito_mode")) return false;
-    bool contextual = false, training = true, userDict = true;
+    // Older or incomplete schemas must never opt a user into local training.
+    bool contextual = false, training = false, userDict = true;
     schema->config()->GetBool("lune/context_candidates", &contextual);
     schema->config()->GetBool("lune/personal_learning", &training);
     schema->config()->GetBool("translator/enable_user_dict", &userDict);
@@ -575,6 +756,8 @@ LunePersonalChoice lunePersonalChoice(uintptr_t id, int index, bool global, Lune
     }
     LunePersonalChoice result;
     result.previous = previous;
+    result.earlier = revision.history(previous);
+    result.generation = generation.load();
     result.spelling = ctx->input();
     result.anchor = std::move(anchor);
     rime::Code code;
@@ -595,10 +778,15 @@ LunePersonalChoice lunePersonalChoice(uintptr_t id, int index, bool global, Lune
             phonetic = false;
         }
     }
-    if (!hanWord(result.selected.word) || !phonetic || !component) {
-        revision.considerNative(result,native);
+    auto confirmedChoice = [&]() {
+        revision.considerNative(result, native);
+        // A gap inside Chinese text is an edit, not evidence of a sentence-end continuation.
+        const auto &right = result.anchor.right;
+        if (!right.empty() && hanWord(std::string_view(right.data(),
+                fcitx::utf8::nextChar(right.data()) - right.data()))) return LunePersonalChoice{};
         return result;
-    }
+    };
+    if (!hanWord(result.selected.word) || !phonetic || !component) return confirmedChoice();
     std::unique_ptr<rime::Dictionary> dictionary(component->Create(rime::Ticket(session->schema(), "translator")));
     std::vector<std::string> syllables;
     if (dictionary && dictionary->Load() && dictionary->Decode(code, &syllables)) {
@@ -616,6 +804,5 @@ LunePersonalChoice lunePersonalChoice(uintptr_t id, int index, bool global, Lune
         auto full = letters(result.selected.reading).size();
         if (typed && typed < full) result.credit += 0.5 * (1.0 - double(typed) / full);
     }
-    revision.considerNative(result,native);
-    return result;
+    return confirmedChoice();
 }

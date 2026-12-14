@@ -1,18 +1,19 @@
 diff --git a/src/rimeengine.cpp b/src/rimeengine.cpp
-index e9e9d8d..6d9c190 100644
+index e9e9d8d..1cff449 100644
 --- a/src/rimeengine.cpp
 +++ b/src/rimeengine.cpp
-@@ -5,6 +5,9 @@
+@@ -5,6 +5,10 @@
   */
 
  #include "rimeengine.h"
 +#include "caret.h"
++#include "luneprivacy.h"
 +#include "spelling.h"
 +#include "suggestions.h"
  #include "notifications_public.h"
  #include "rimestate.h"
  #include <cstdint>
-@@ -335,8 +338,58 @@ RimeEngine::RimeEngine(Instance *instance)
+@@ -335,8 +339,65 @@ RimeEngine::RimeEngine(Instance *instance)
      instance_->userInterfaceManager().registerAction("fcitx-rime-sync",
                                                       &syncAction_);
      schemaMenu_.addAction(&separatorAction_);
@@ -31,6 +32,13 @@ index e9e9d8d..6d9c190 100644
 +    instance_->userInterfaceManager().registerAction("lune-settings", &settingsAction_);
 +    instance_->userInterfaceManager().registerAction("lune-menu", &settingsGroup_);
 +    settingsMenu_.addAction(&settingsAction_);
++    privacyAction_.setShortText("临时无痕");
++    privacyAction_.setCheckable(true);
++    privacyAction_.connect<SimpleAction::Activated>([this](InputContext *) {
++        setPrivateMode(!privateMode());
++    });
++    instance_->userInterfaceManager().registerAction("lune-private", &privacyAction_);
++    settingsMenu_.addAction(&privacyAction_);
 +    // Keep the same tray entry when Shift switches to the keyboard input method.
 +    auto addMenu = [this](InputContext *ic) {
 +        ic->statusArea().addAction(StatusGroup::AfterInputMethod, &settingsGroup_);
@@ -71,7 +79,7 @@ index e9e9d8d..6d9c190 100644
      globalConfigReloadHandle_ = instance_->watchEvent(
          EventType::GlobalConfigReloaded, EventWatcherPhase::Default,
          [this](Event &) { refreshSessionPoolPolicy(); });
-@@ -420,6 +473,9 @@ void RimeEngine::rimeStart(bool fullcheck) {
+@@ -420,6 +481,9 @@ void RimeEngine::rimeStart(bool fullcheck) {
          firstRun_ = false;
      }
      api_->initialize(&fcitx_rime_traits);
@@ -81,7 +89,101 @@ index e9e9d8d..6d9c190 100644
      api_->set_notification_handler(&rimeNotificationHandler, this);
      api_->start_maintenance(fullcheck);
 
-@@ -581,6 +637,32 @@ void RimeEngine::updateStatusArea(RimeSessionId session) {
+@@ -444,8 +508,91 @@ void RimeEngine::reloadConfig() {
+     updateConfig();
+ }
+
+-void RimeEngine::setSubConfig(const std::string &path, const RawConfig &) {
+-    if (path == "deploy") {
++void RimeEngine::refreshPrivacy() {
++    instance_->inputContextManager().foreach([this](InputContext *ic) {
++        if (auto *s = state(ic)) s->invalidatePrivacy();
++        if (ic->hasFocus()) {
++            privacyAction_.update(ic);
++            settingsGroup_.update(ic);
++        }
++        return true;
++    });
++}
++
++void RimeEngine::setPrivateMode(bool enabled) {
++    if (enabled == privateMode()) return;
++    privacy_.active.setValue(enabled);
++    privacyAction_.setChecked(enabled);
++    settingsGroup_.setShortText(enabled ? "Lune Input · 无痕" : "Lune Input");
++    refreshPrivacy();
++}
++
++void RimeEngine::backupUserDb() {
++    if (api_->is_maintenance_mode()) {
++        privacy_.result.setValue("busy");
++        return;
++    }
++    bool composing = false;
++    instance_->inputContextManager().foreach([&](InputContext *ic) {
++        auto *s = state(ic);
++        auto id = s ? s->session(false) : 0;
++        auto *input = id ? api_->get_input(id) : nullptr;
++        composing = input && *input;
++        return !composing;
++    });
++    if (composing) {
++        privacy_.result.setValue("busy");
++        return;
++    }
++    RimeConfig schema{};
++    char userDict[128]{};
++    if (!api_->schema_open("luna_pinyin_simp", &schema)) return;
++    const bool supported = api_->config_get_string(&schema, "translator/user_dict", userDict, sizeof userDict)
++                           && !std::strcmp(userDict, "luna_pinyin");
++    api_->config_close(&schema);
++    if (!supported) return;
++    const std::string root = api_->get_user_data_dir();
++    releaseAllSession(true);
++    api_->finalize();
++    const auto path = luneBackupUserDb(root);
++    privacy_.backup.setValue(path);
++    rimeStart(false);
++    if (!path.empty()) privacy_.result.setValue("ok");
++}
++
++void RimeEngine::privacyCommand(const RawConfig &config) {
++    const auto *request = config.valueByPath("Request");
++    const auto *action = config.valueByPath("Action");
++    if (!request || request->empty() || !action) return;
++    privacy_.request.setValue(*request);
++    privacy_.result.setValue("failed");
++    privacy_.backup.setValue("");
++    if (*action == "backup-clear-rime") {
++        backupUserDb();
++        return;
++    }
++    if (*action == "on" || *action == "off") {
++        setPrivateMode(*action == "on");
++    } else {
++        const auto *previous = config.valueByPath("Previous");
++        const auto *word = config.valueByPath("Word");
++        if (*action == "forget" && (!previous || previous->empty() || !word || word->empty())) return;
++        if (*action != "clear" && *action != "forget" && *action != "flush") return;
++        if (!lunePersonalMaintain(*action, previous ? *previous : "", word ? *word : "")) return;
++        if (*action != "flush") {
++            instance_->inputContextManager().foreach([this](InputContext *ic) {
++                if (auto *s = state(ic)) s->clearHistory();
++                return true;
++            });
++        }
++    }
++    privacy_.result.setValue("ok");
++}
++
++void RimeEngine::setSubConfig(const std::string &path, const RawConfig &config) {
++    if (path == "lune-privacy") {
++        privacyCommand(config);
++    } else if (path == "deploy") {
+         deploy();
+     } else if (path == "sync") {
+         sync();
+@@ -581,6 +728,32 @@ void RimeEngine::updateStatusArea(RimeSessionId session) {
          });
  }
 
@@ -114,7 +216,7 @@ index e9e9d8d..6d9c190 100644
  void RimeEngine::activate(const InputMethodEntry &, InputContextEvent &event) {
      auto ic = event.inputContext();
      refreshStatusArea(*ic);
-@@ -588,11 +670,16 @@ void RimeEngine::activate(const InputMethodEntry &, InputContextEvent &event) {
+@@ -588,11 +761,16 @@ void RimeEngine::activate(const InputMethodEntry &, InputContextEvent &event) {
 
  void RimeEngine::deactivate(const InputMethodEntry &entry,
                              InputContextEvent &event) {
@@ -134,7 +236,7 @@ index e9e9d8d..6d9c190 100644
      }
      reset(entry, event);
  }
-@@ -611,7 +698,7 @@ void RimeEngine::reset(const InputMethodEntry &, InputContextEvent &event) {
+@@ -611,7 +789,7 @@ void RimeEngine::reset(const InputMethodEntry &, InputContextEvent &event) {
      auto inputContext = event.inputContext();
 
      auto state = inputContext->propertyFor(&factory_);
@@ -144,7 +246,7 @@ index e9e9d8d..6d9c190 100644
      inputContext->updatePreedit();
      inputContext->updateUserInterface(UserInterfaceComponent::InputPanel);
 diff --git a/src/rimeengine.h b/src/rimeengine.h
-index 818471d..aa9d3f5 100644
+index 818471d..20f56c2 100644
 --- a/src/rimeengine.h
 +++ b/src/rimeengine.h
 @@ -7,6 +7,7 @@
@@ -155,7 +257,7 @@ index 818471d..aa9d3f5 100644
  #include "rimestate.h"
  #include <cstdint>
  #include <fcitx-config/configuration.h>
-@@ -44,6 +45,9 @@ FCITX_CONFIG_ENUM_NAME_WITH_I18N(SharedStatePolicy,
+@@ -44,13 +45,25 @@ FCITX_CONFIG_ENUM_NAME_WITH_I18N(SharedStatePolicy,
                                   N_("Follow Global Configuration"), N_("All"),
                                   N_("Program"), N_("No"));
 
@@ -165,7 +267,23 @@ index 818471d..aa9d3f5 100644
  enum class PreeditMode { No, ComposingText, CommitPreview };
 
  FCITX_CONFIG_ENUM_NAME_WITH_I18N(PreeditMode, N_("Do not show"),
-@@ -59,6 +63,9 @@ FCITX_CONFIGURATION(
+                                  N_("Composing text"), N_("Commit preview"))
+
++FCITX_CONFIGURATION(
++    LunePrivacyStatus,
++    Option<bool> active{this, "Active", "临时无痕", false};
++    Option<std::string> request{this, "Request", "操作编号", ""};
++    Option<std::string> result{this, "Result", "操作状态", ""};
++    Option<std::string> backup{this, "Backup", "备份位置", ""};
++);
++
+ FCITX_CONFIGURATION(
+     RimeEngineConfig,
++    Option<std::string> privateApps{this, "LunePrivateApps", "无痕应用（逗号分隔）", ""};
+     OptionWithAnnotation<PreeditMode, PreeditModeI18NAnnotation> preeditMode{
+         this, "PreeditMode", _("Preedit Mode"),
+         isAndroid() ? PreeditMode::No : PreeditMode::ComposingText};
+@@ -59,6 +72,9 @@ FCITX_CONFIGURATION(
      Option<bool> preeditCursorPositionAtBeginning{
          this, "PreeditCursorPositionAtBeginning",
          _("Fix embedded preedit cursor at the beginning of the preedit"), !isAndroid()};
@@ -175,7 +293,7 @@ index 818471d..aa9d3f5 100644
      Option<bool> commitWhenDeactivate{
          this, "Commit when deactivate",
          _("Commit current text when deactivating"), true};
-@@ -104,12 +111,19 @@ public:
+@@ -104,13 +120,25 @@ public:
                 InputContextEvent &event) override;
      void save() override;
      auto &factory() { return factory_; }
@@ -186,17 +304,34 @@ index 818471d..aa9d3f5 100644
          config_.load(config, true);
          safeSaveAsIni(config_, "conf/rime.conf");
 -        updateConfig();
++        if (config.valueByPath("LunePrivateApps")) refreshPrivacy();
 +        // These options take effect on the next key without interrupting Rime.
 +        for (const auto &item : config.subItems()) {
-+            if (item != "LuneRawOnShift" && item != "LuneEnglishSlash" && item != "LuneEnglishBackslash") {
++            if (item != "LunePrivateApps" && item != "LuneRawOnShift" && item != "LuneEnglishSlash" && item != "LuneEnglishBackslash") {
 +                updateConfig();
 +                break;
 +            }
 +        }
++    }
++    const Configuration *getSubConfig(const std::string &path) const override {
++        return path == "lune-privacy" ? &privacy_ : nullptr;
      }
++    bool privateMode() const { return *privacy_.active; }
      void setSubConfig(const std::string &path, const RawConfig &) override;
      void updateConfig();
-@@ -157,11 +171,14 @@ private:
+
+@@ -144,6 +172,10 @@ private:
+                                         const char *message_value);
+
+     void deploy();
++    void setPrivateMode(bool enabled);
++    void refreshPrivacy();
++    void privacyCommand(const RawConfig &config);
++    void backupUserDb();
+     void sync();
+     void updateSchemaMenu();
+     void updateActionsForSchema(const std::string &schema);
+@@ -157,11 +189,14 @@ private:
      void refreshSessionPoolPolicy();
      PropertyPropagatePolicy getSharedStatePolicy();
 
@@ -211,13 +346,15 @@ index 818471d..aa9d3f5 100644
      rime_api_t *api_;
      static bool firstRun_;
      uint64_t blockNotificationBefore_ = 0;
-@@ -172,6 +189,13 @@ private:
+@@ -172,6 +207,15 @@ private:
      SimpleAction separatorAction_;
      SimpleAction deployAction_;
      SimpleAction syncAction_;
 +    Menu settingsMenu_;
 +    SimpleAction settingsGroup_;
 +    SimpleAction settingsAction_;
++    SimpleAction privacyAction_;
++    LunePrivacyStatus privacy_;
 +    std::unique_ptr<HandlerTableEntry<EventHandler>> menuWatcher_;
 +    std::unique_ptr<HandlerTableEntry<EventHandler>> englishSwitchWatcher_;
 +    TrackableObjectReference<InputContext> releasedShift_;
@@ -226,20 +363,76 @@ index 818471d..aa9d3f5 100644
      RimeEngineConfig config_;
      std::unordered_map<std::string, std::unordered_map<std::string, bool>>
 diff --git a/src/rimestate.cpp b/src/rimestate.cpp
-index 0ad2730..4c90783 100644
+index 0ad2730..0060ac4 100644
 --- a/src/rimestate.cpp
 +++ b/src/rimestate.cpp
-@@ -5,6 +5,9 @@
+@@ -5,6 +5,10 @@
   */
 
  #include "rimestate.h"
 +#include "spelling.h"
 +#include "personal.h"
++#include "luneprivacy.h"
 +#include <fcitx/surroundingtext.h>
  #include "rimecandidate.h"
  #include "rimeengine.h"
  #include <fcitx-utils/stringutils.h>
-@@ -52,7 +55,16 @@ RimeSessionId RimeState::session(bool requestNewSession) {
+@@ -33,7 +37,54 @@ RimeState::RimeState(RimeEngine *engine, InputContext &ic)
+
+ RimeState::~RimeState() {}
+
++void RimeState::invalidatePrivacy() {
++    const auto id = session(false);
++    if (id && !engine_->api()->is_maintenance_mode()) {
++        if (auto *input = engine_->api()->get_input(id); input && *input) {
++            engine_->api()->clear_composition(id);
++        }
++        // Another context sharing this session may already have cleared it.
++        if (ic_.hasFocus() && !ic_.inputPanel().empty() &&
++            engine_->instance()->inputMethod(&ic_) == "rime") {
++            ic_.inputPanel().reset();
++            ic_.updatePreedit();
++            ic_.updateUserInterface(UserInterfaceComponent::InputPanel);
++        }
++    }
++    release();
++}
++
++bool RimeState::syncPrivacy() {
++    const auto id = session(false);
++    const auto *input = id ? engine_->api()->get_input(id) : nullptr;
++    const bool sensitive = ic_.capabilityFlags().testAny(CapabilityFlag::PasswordOrSensitive);
++    // Query window metadata only at a composition boundary. A private
++    // composition must never be downgraded while a selection is in flight.
++    const bool composingHere = input && *input && (privateSession_ || !ic_.inputPanel().empty());
++    const bool enabled = sensitive || engine_->privateMode() ||
++        (composingHere ? privateSession_ : lunePrivateApplication(ic_.program(), *engine_->config().privateApps));
++    if (enabled == privateSession_) return false;
++    invalidatePrivacy();
++    privateSession_ = enabled;
++    return true;
++}
++
+ RimeSessionId RimeState::session(bool requestNewSession) {
++    // Never attach a private input context to the global or program pool.
++    if (privateSession_ && requestNewSession) {
++        try {
++            if (!session_) {
++                session_ = std::make_shared<RimeSessionHolder>(&engine_->sessionPool(), ic_.program());
++            }
++            if (luneIsPrivateSchema(session_->id()) || lunePrivateSchema(session_->id())) {
++                return session_->id();
++            }
++        } catch (const std::exception &) {
++            RIME_ERROR() << "Failed to create an isolated Rime session";
++        }
++        session_.reset();
++        return 0;
++    }
+     if (!session_ && requestNewSession) {
+         auto [sessionHolder, isNewSession] =
+             engine_->sessionPool().requestSession(&ic_);
+@@ -52,7 +103,17 @@ RimeSessionId RimeState::session(bool requestNewSession) {
      return session_->id();
  }
 
@@ -248,6 +441,7 @@ index 0ad2730..4c90783 100644
 +    // GTK resets its IM immediately after deleting ordinary committed text.
 +    // Only preserve an already witnessed edit at its verified position.
 +    const auto *native = ic_.capabilityFlags().test(CapabilityFlag::SurroundingText) ? &ic_.surroundingText() : nullptr;
++    if (privateSession_) clientReset = false;
 +    if (clientReset && native) revision_.beginSelection(native, nullptr);
 +    if (!clientReset || !ic_.hasFocus() || ic_.capabilityFlags().testAny(CapabilityFlag::PasswordOrSensitive) ||
 +        !revision_.keepClientReset(native, nullptr)) revision_.clear();
@@ -257,7 +451,7 @@ index 0ad2730..4c90783 100644
      if (auto session = this->session()) {
          engine_->api()->clear_composition(session);
      }
-@@ -93,6 +105,9 @@ std::string RimeState::subModeLabel() {
+@@ -93,6 +154,9 @@ std::string RimeState::subModeLabel() {
  }
 
  void RimeState::setLatinMode(bool latin) {
@@ -267,7 +461,7 @@ index 0ad2730..4c90783 100644
      auto api = engine_->api();
      if (api->is_maintenance_mode()) {
          return;
-@@ -101,6 +116,9 @@ void RimeState::setLatinMode(bool latin) {
+@@ -101,6 +165,9 @@ void RimeState::setLatinMode(bool latin) {
  }
 
  void RimeState::selectSchema(const std::string &schema) {
@@ -277,24 +471,28 @@ index 0ad2730..4c90783 100644
      auto api = engine_->api();
      if (api->is_maintenance_mode()) {
          return;
-@@ -110,6 +128,53 @@ void RimeState::selectSchema(const std::string &schema) {
+@@ -108,6 +175,55 @@ void RimeState::selectSchema(const std::string &schema) {
+     engine_->blockNotificationFor(30000);
+     api->set_option(session(), RIME_ASCII_MODE, false);
      api->select_schema(session(), schema.data());
- }
-
++    if (privateSession_) session();
++}
++
 +LuneInputScope RimeState::inputScope() {
-+    return LuneInputScope(&ic_, [this]() -> const SurroundingText * {
++    if (privateSession_) return LuneInputScope(nullptr, {});
++    return LuneInputScope(&ic_, [this](const SurroundingText *native) -> const SurroundingText * {
 +        if (!desktopContext_) {
 +            desktopContext_ = std::make_shared<LuneDesktopSnapshot>();
-+            engine_->desktopReader().request(ic_, desktopContext_, [this] { refreshDesktopContext(); });
++            engine_->desktopReader().request(ic_, desktopContext_, [this] { refreshDesktopContext(); }, native != nullptr);
 +        }
-+        return &desktopContext_->nearby;
++        return native && !desktopContext_->matchesSelection(*native) ? native : &desktopContext_->nearby;
 +    }, [this](const SurroundingText *observed) {
 +        return selection_.confirm(observed, desktopContext_.get());
-+    });
++    }, &revision_);
 +}
 +
 +void RimeState::refreshDesktopContext() {
-+    if (!ic_.hasFocus() || ic_.capabilityFlags().testAny(CapabilityFlag::PasswordOrSensitive) ||
++    if (privateSession_ || !ic_.hasFocus() || ic_.capabilityFlags().testAny(CapabilityFlag::PasswordOrSensitive) ||
 +        engine_->api()->is_maintenance_mode()) {
 +        return;
 +    }
@@ -322,27 +520,33 @@ index 0ad2730..4c90783 100644
 +
 +void RimeState::rememberCommit(const char *text, bool chosen) {
 +    selection_ = {};
-+    if (!chosen || !text || !ic_.hasFocus() || ic_.capabilityFlags().testAny(CapabilityFlag::PasswordOrSensitive)) return;
++    if (privateSession_ || !chosen || !text || !ic_.hasFocus() || ic_.capabilityFlags().testAny(CapabilityFlag::PasswordOrSensitive)) return;
 +    if (!luneWantsContext(session(false))) return;
 +    bool native = ic_.capabilityFlags().test(CapabilityFlag::SurroundingText);
 +    selection_.remember(text, native ? &ic_.surroundingText() : nullptr, desktopContext_.get());
-+}
-+
+ }
+
  void RimeState::keyEvent(KeyEvent &event) {
-     auto api = engine_->api();
+@@ -115,6 +231,7 @@ void RimeState::keyEvent(KeyEvent &event) {
      if (api->is_maintenance_mode()) {
-@@ -133,12 +198,63 @@ void RimeState::keyEvent(KeyEvent &event) {
+         return;
+     }
++    if (!event.isRelease()) syncPrivacy();
+     auto session = this->session();
+     if (!session) {
+         return;
+@@ -133,12 +250,63 @@ void RimeState::keyEvent(KeyEvent &event) {
          // IBUS_RELEASE_MASK
          intStates |= (1 << 30);
      }
 +    bool chosen = false;
 +    int choiceIndex = -1;
-+    if (!ic_.hasFocus() || ic_.capabilityFlags().testAny(CapabilityFlag::PasswordOrSensitive)) {
++    if (privateSession_ || !ic_.hasFocus() || ic_.capabilityFlags().testAny(CapabilityFlag::PasswordOrSensitive)) {
 +        revision_.clear();
 +        witness_.reset();
 +        selection_ = {};
 +    }
-+    if (!event.isRelease()) {
++    if (!privateSession_ && !event.isRelease()) {
 +        const auto sym = event.rawKey().sym();
 +        const auto *input = api->get_input(session);
 +        if (!input || !*input) {
@@ -396,16 +600,22 @@ index 0ad2730..4c90783 100644
          api->free_commit(&commit);
      }
 
-@@ -160,6 +276,8 @@ void RimeState::selectCandidate(InputContext *inputContext, int idx,
+@@ -156,10 +324,14 @@ void RimeState::selectCandidate(InputContext *inputContext, int idx,
+     if (api->is_maintenance_mode()) {
+         return;
+     }
++    if (syncPrivacy()) return;
+     auto session = this->session();
      if (!session) {
          return;
      }
 +    auto luneScope = inputScope();
-+    auto choice = lunePersonalChoice(session, idx, global, revision_, desktopContext_.get());
++    auto choice = privateSession_ ? LunePersonalChoice{}
++                                  : lunePersonalChoice(session, idx, global, revision_, desktopContext_.get());
      if (global) {
          api->select_candidate(session, idx);
      } else {
-@@ -167,7 +285,13 @@ void RimeState::selectCandidate(InputContext *inputContext, int idx,
+@@ -167,7 +339,13 @@ void RimeState::selectCandidate(InputContext *inputContext, int idx,
      }
      RIME_STRUCT(RimeCommit, commit);
      if (api->get_commit(session, &commit)) {
@@ -420,7 +630,7 @@ index 0ad2730..4c90783 100644
          api->free_commit(&commit);
      }
      updateUI(inputContext, false);
-@@ -291,8 +415,12 @@ void RimeState::updateUI(InputContext *ic, bool keyRelease) {
+@@ -291,8 +469,12 @@ void RimeState::updateUI(InputContext *ic, bool keyRelease) {
 
          RIME_STRUCT(RimeContext, context);
          if (!api->get_context(session, &context)) {
@@ -433,17 +643,22 @@ index 0ad2730..4c90783 100644
 
          updatePreedit(ic, context);
 
-@@ -327,17 +455,27 @@ void RimeState::updateUI(InputContext *ic, bool keyRelease) {
+@@ -327,24 +509,39 @@ void RimeState::updateUI(InputContext *ic, bool keyRelease) {
      }
  }
 
 -void RimeState::release() { session_.reset(); }
-+void RimeState::release() {
++void RimeState::clearHistory() {
 +    revision_.clear();
 +    witness_.reset();
 +    selection_ = {};
 +    desktopContext_.reset();
++}
++
++void RimeState::release() {
++    clearHistory();
 +    session_.reset();
++    privateSession_ = false;
 +}
 
 -void RimeState::commitPreedit(InputContext *ic) {
@@ -465,8 +680,16 @@ index 0ad2730..4c90783 100644
          }
          api->free_context(&context);
      }
+ }
+
+ void RimeState::snapshot() {
+-    if (!session(false)) {
++    if (privateSession_ || !session(false)) {
+         return;
+     }
+     getStatus([this](const RimeStatus &status) {
 diff --git a/src/rimestate.h b/src/rimestate.h
-index b711d59..5c67b48 100644
+index b711d59..bf8f023 100644
 --- a/src/rimestate.h
 +++ b/src/rimestate.h
 @@ -7,6 +7,9 @@
@@ -488,11 +711,13 @@ index b711d59..5c67b48 100644
      void keyEvent(KeyEvent &event);
  #ifndef FCITX_RIME_NO_SELECT_CANDIDATE
      void selectCandidate(InputContext *inputContext, int idx, bool global);
-@@ -34,17 +37,27 @@ public:
+@@ -34,17 +37,31 @@ public:
      void updatePreedit(InputContext *ic, const RimeContext &context);
      void updateUI(InputContext *ic, bool keyRelease);
      void release();
 -    void commitPreedit(InputContext *ic);
++    void clearHistory();
++    void invalidatePrivacy();
 +    void commitPreedit(InputContext *ic, bool raw);
      std::string subMode();
      std::string subModeLabel();
@@ -506,6 +731,8 @@ index b711d59..5c67b48 100644
      void restore();
 
  private:
++    bool privateSession_ = false;
++    bool syncPrivacy();
 +    LuneInputScope inputScope();
 +    void refreshDesktopContext();
 +    std::shared_ptr<LuneDesktopSnapshot> desktopContext_;

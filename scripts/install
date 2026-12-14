@@ -32,23 +32,33 @@ def install():
 
 def install_files(args, parser):
     fcitx = DATA / "fcitx5"
+    rime = fcitx / "rime"
+    theme = "themes/catppuccin-mocha-mauve"
+    # Older installs may predate the settings app or the pack catalog.
+    installed = (fcitx / "lune/settings.py").is_file() or (rime / INDEX).is_file() or (
+        (fcitx / theme / "theme.conf").is_file() and (rime / "local_terms.dict.yaml").is_file())
+    preserve = installed or args.with_renderer
     files = {}
 
-    def include(folder, names, target):
+    def include(folder, names, target, *, defaults=False):
         for name in names.split():
-            files[target / name] = ROOT / folder / name
+            dest = target / name
+            if defaults and preserve and (dest.exists() or dest.is_symlink()):
+                continue
+            files[dest] = ROOT / folder / name
 
     if not args.upgrade_integration:
-        include("fcitx5", "config profile", CONFIG / "fcitx5")
+        include("fcitx5", "config profile", CONFIG / "fcitx5", defaults=True)
         include("fcitx5/conf", "classicui.conf rime.conf pinyin.conf chttrans.conf punctuation.conf notifications.conf",
-                CONFIG / "fcitx5/conf")
+                CONFIG / "fcitx5/conf", defaults=True)
         include("rime", "default.custom.yaml luna_pinyin_simp.custom.yaml local_terms.schema.yaml "
-                "local_terms.dict.yaml local_it.dict.yaml local_long.dict.yaml local_symbols.yaml essay.txt "
-                "melt_eng.schema.yaml melt_eng.dict.yaml", fcitx / "rime")
-        include("rime/en_dicts", "en.dict.yaml en_ext.dict.yaml cn_en.txt", fcitx / "rime/en_dicts")
-        theme = "themes/catppuccin-mocha-mauve"
-        include(theme, "theme.conf highlight.svg panel.svg arrow.png radio.png", fcitx / theme)
-        include("inputmethod", "rime.conf", fcitx / "inputmethod")
+                "local_terms.dict.yaml local_it.dict.yaml local_symbols.yaml melt_eng.schema.yaml",
+                rime, defaults=True)
+        include("rime", "local_long.dict.yaml essay.txt melt_eng.dict.yaml", rime)
+        include("rime/en_dicts", "en.dict.yaml en_ext.dict.yaml cn_en.txt", rime / "en_dicts")
+        include(theme, "theme.conf", fcitx / theme, defaults=True)
+        include(theme, "highlight.svg panel.svg arrow.png radio.png", fcitx / theme)
+        include("inputmethod", "rime.conf", fcitx / "inputmethod", defaults=True)
         include("icons", "fcitx-rime.svg fcitx-rime-rounded-white.svg org.fcitx.Fcitx5.fcitx-rime.svg",
                 DATA / "icons/Yaru-magenta/24x24/apps")
         include("icons", "fcitx-rime-rounded-white.svg", DATA / "icons/hicolor/scalable/apps")
@@ -91,9 +101,18 @@ def install_files(args, parser):
     settings = fcitx / "lune/settings.py"
     files[settings] = ROOT / "scripts/lune-settings"
     files[settings.with_name("lune_lexicons.py")] = ROOT / "scripts/lune_lexicons.py"
+    files[settings.with_name("lune_privacy.py")] = ROOT / "scripts/lune_privacy.py"
     icon_theme = DATA / "icons/hicolor"
     app_icon = icon_theme / "scalable/apps" / f"{APP_ID}.svg"
     files[app_icon] = ROOT / "icons" / app_icon.name
+    # Shift selects the "keyboard-cn" layout in the default Lune group.
+    # Fcitx loads static entries before the keyboard engine's generated ones.
+    # Leave other layouts, the application launcher and custom entries alone.
+    keyboard = fcitx / "inputmethod/keyboard-cn.conf"
+    if not keyboard.exists() and not keyboard.is_symlink():
+        files[keyboard] = ROOT / "inputmethod" / keyboard.name
+    tray_icon = icon_theme / "scalable/apps/lune-input-english.svg"
+    files[tray_icon] = ROOT / "icons" / tray_icon.name
     escaped = re.sub(r'(["`$\\])', r'\\\1', str(settings)).replace("%", "%%")
     command = escaped.replace("\\", "\\\\")
     files[DATA / "applications" / f"{APP_ID}.desktop"] = (
@@ -127,6 +146,7 @@ def install_files(args, parser):
             parser.exit(1, f"找不到 {src}。输入集成请先运行 scripts/build-integration，动画组件请先运行 scripts/build-renderer。\n")
 
     backup = STATE / "lune-input/backups" / datetime.now().strftime("%Y%m%d-%H%M%S-%f")
+    icons_changed = False
     for dest, src in files.items():
         data = src.read_bytes() if isinstance(src, Path) else src
         if dest.is_file() and dest.read_bytes() == data:
@@ -149,11 +169,12 @@ def install_files(args, parser):
                 tmp.replace(dest)
             finally:
                 tmp.unlink(missing_ok=True)
-        if dest == app_icon:
-            os.utime(icon_theme)
-            updater = shutil.which("gtk-update-icon-cache")
-            if updater and (icon_theme / "icon-theme.cache").is_file():
-                subprocess.run([updater, "-f", "-t", "-q", icon_theme], check=False)
+        icons_changed |= dest in (app_icon, tray_icon)
+    if icons_changed:
+        os.utime(icon_theme)
+        updater = shutil.which("gtk-update-icon-cache")
+        if updater and (icon_theme / "icon-theme.cache").is_file():
+            subprocess.run([updater, "-f", "-t", "-q", icon_theme], check=False)
     print("已安装到当前用户目录。")
     if backup.exists():
         print(f"本次覆盖前的文件备份在 {backup}")

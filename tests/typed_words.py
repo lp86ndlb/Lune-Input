@@ -25,6 +25,15 @@ def check(type_word, key, panel, preedit):
             key(0xff56)  # Page Down
         raise AssertionError(("Missing candidate", word))
 
+    # These abbreviated spellings also occur in the literal long-word table.
+    # Both forms must increment one native dictionary entry.
+    for short, full, target in (("jiqirenx", "jiqirenxue", "机器人学"),
+                                ("womenkey", "womenkeyi", "我们可以"),
+                                ("jiqixuex", "jiqixuexi", "机器学习")):
+        for raw in (short, full):
+            assert type_word(raw)[0] == target
+            assert key(32) == [target]
+
     # These two phrases are created from separate candidates, never imported.
     for middle in ("糖", "塘"):
         type_word("yuetangqiao")
@@ -53,7 +62,8 @@ def verify_counts(directory):
     subprocess.run(["rime_dict_manager", "--export", "luna_pinyin", str(destination)], cwd=directory, check=True)
     rows = [line.split("\t") for line in destination.read_text().splitlines() if not line.startswith("#")]
     for word, code, expected in (("月糖橋", "yue tang qiao", 6), ("月塘橋", "yue tang qiao", 2),
-                                 ("仙奶", "xian nai", 3)):
+                                 ("仙奶", "xian nai", 3), ("機器人學", "ji qi ren xue", 2),
+                                 ("我們可以", "wo men ke yi", 2), ("機器學習", "ji qi xue xi", 2)):
         entries = [row[1:] for row in rows if row[0] == word]
         assert entries == [[code, str(expected)]], (word, entries)
 

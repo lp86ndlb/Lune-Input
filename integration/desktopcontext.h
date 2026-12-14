@@ -19,7 +19,8 @@ class SurroundingText;
 struct LuneDesktopSnapshot {
     fcitx::SurroundingText nearby;
     std::string field;
-    int begin = -1, end = -1;
+    int begin = -1, end = -1, length = -1;
+    bool matchesSelection(const fcitx::SurroundingText &native) const;
 };
 
 // Only the input context that produced this explicit commit owns this state.
@@ -34,14 +35,14 @@ private:
     int expected_ = -1;
 };
 
-// One worker per engine, started on the first request from a client without
-// native surrounding text. Only the most recent composition needs an answer.
+// One worker per engine for missing context and collapsed selection checks.
+// Only the most recent composition needs an answer.
 class LuneDesktopReader {
 public:
     explicit LuneDesktopReader(fcitx::EventDispatcher &dispatcher) : dispatcher_(dispatcher) {}
     ~LuneDesktopReader();
     void request(fcitx::InputContext &input, std::weak_ptr<LuneDesktopSnapshot> target,
-                 std::function<void()> refresh);
+                 std::function<void()> refresh, bool selectionOnly = false);
 
 private:
     struct Request {
@@ -49,6 +50,7 @@ private:
         std::string sender;
         std::weak_ptr<LuneDesktopSnapshot> target;
         std::function<void()> refresh;
+        bool selectionOnly;
     };
     void run();
     fcitx::EventDispatcher &dispatcher_;

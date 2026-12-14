@@ -1,26 +1,46 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
-  <title>Lune</title>
+  <title>Lune Input</title>
   <defs>
-    <linearGradient id="face" x2="100%" y2="100%">
-      <stop stop-color="#45475a"/>
-      <stop offset="55%" stop-color="#313244"/>
-      <stop offset="100%" stop-color="#1e1e2e"/>
+    <linearGradient id="base" x2="0" y2="1">
+      <stop stop-color="#676582"/>
+      <stop offset=".68" stop-color="#34334d"/>
+      <stop offset="1" stop-color="#171625"/>
     </linearGradient>
-    <linearGradient id="moon" x2="90%" y2="100%">
-      <stop stop-color="#f5c2e7"/>
-      <stop offset="53%" stop-color="#cba6f7"/>
-      <stop offset="100%" stop-color="#b4befe"/>
+    <radialGradient id="sky" cx=".27" cy="0" r="1.1">
+      <stop stop-color="#575674"/>
+      <stop offset=".53" stop-color="#33334d"/>
+      <stop offset="1" stop-color="#1c1d32"/>
+    </radialGradient>
+    <linearGradient id="rim" x1=".3" y1="0" x2=".6" y2="1">
+      <stop stop-color="#ece8ff" stop-opacity=".58"/>
+      <stop offset=".35" stop-color="#cdd6f4" stop-opacity=".08"/>
+      <stop offset=".85" stop-color="#bebaff" stop-opacity=".05"/>
+      <stop offset="1" stop-color="#b4befe" stop-opacity=".21"/>
     </linearGradient>
+    <radialGradient id="halo">
+      <stop stop-color="#a683ff" stop-opacity=".41"/>
+      <stop offset="1" stop-color="#ad82fd" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="lunar" x1=".24" y1=".04" x2=".57" y2="1">
+      <stop stop-color="#ffe4f4"/>
+      <stop offset=".36" stop-color="#edbdfa"/>
+      <stop offset=".72" stop-color="#cba6f7"/>
+      <stop offset="1" stop-color="#a9aeff"/>
+    </linearGradient>
+    <linearGradient id="cursor" x2=".32" y2="1">
+      <stop stop-color="#fffaff"/>
+      <stop offset="1" stop-color="#d4d8ff"/>
+    </linearGradient>
+    <path id="crescent" d="M60.7 25.2c2.1-.3 3.3 2.3 1.6 3.7a30.9 30.9 0 0 0 34.5 51c1.9-1 3.8 1 2.7 2.9A39.3 39.3 0 1 1 60.7 25.2Z"/>
   </defs>
-  <rect x="8" y="10" width="112" height="110" rx="28" fill="#181825"/>
-  <rect x="8.5" y="8.5" width="111" height="108" rx="27.5" fill="url(#face)"
-        stroke="#585b70" stroke-opacity=".8"/>
-  <path fill="url(#moon)" d="M63 28
-    C51.5 36.3 46.3 47.5 47 59.2
-    C48 75.2 60.6 87.6 77.6 87.6
-    C85.9 87.6 92.2 85.3 98.7 81.1
-    C92.1 93.4 80.4 100.6 65.8 100.6
-    C45.8 100.6 29.4 84.8 29.4 64.7
-    C29.4 46.2 43.3 30 63 28Z"/>
-  <rect x="72" y="32" width="8" height="32" rx="4" fill="#cdd6f4"/>
+  <rect x="7" y="7" width="114" height="115" rx="30" fill="url(#base)"/>
+  <rect x="7.8" y="7.5" width="112.4" height="109" rx="29.2" fill="url(#sky)" stroke="url(#rim)" stroke-width="1.5"/>
+  <circle cx="57" cy="66" r="48" fill="url(#halo)"/>
+  <g xmlns:xlink="http://www.w3.org/1999/xlink">
+    <use xlink:href="#crescent" y="3" fill="#17162a" opacity=".55"/>
+    <use xlink:href="#crescent" y="1.6" fill="#9384d3"/>
+    <use xlink:href="#crescent" fill="url(#lunar)" stroke="url(#rim)" stroke-width="1.2"/>
+  </g>
+  <rect x="74" y="33" width="9" height="35" rx="4.5" fill="#9384d3"/>
+  <rect x="74" y="31.5" width="9" height="35" rx="4.5" fill="url(#cursor)"/>
 </svg>
