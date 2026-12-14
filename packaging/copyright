@@ -1,0 +1,25 @@
+Lune Input
+https://github.com/lp86ndlb/Lune-Input
+
+Source code, patches and Debian packaging are available in the project
+repository. The source archives for Fcitx5 and fcitx5-rime can be retrieved
+using the URLs and checksums in scripts/build-renderer and
+scripts/build-integration.
+
+The accompanying licenses/ directory contains the copyright notices and
+license terms for the following upstream components.
+
+ * Fcitx5 Classic UI and fcitx5-rime, with Lune modifications
+   fcitx5-debian-copyright, fcitx5-rime-debian-copyright,
+   fcitx5-LGPL-2.1-or-later.txt
+ * libime data and language model used to generate the prediction index
+   libime-data-copyright, libime-data-language-model-copyright
+ * Luna Pinyin spelling data, Rime configuration and essay frequencies
+   rime-data-luna-pinyin-copyright, rime-prelude-debian-copyright,
+   rime-essay-AUTHORS, rime-essay-LICENSE, GPL-3.txt
+ * Rime Ice dictionaries and derived completion tables
+   rime-ice-LICENSE
+ * THUOCL IT dictionary
+   thuocl-LICENSE, thuocl-README.md
+ * Catppuccin for Fcitx5, with Lune modifications
+   catppuccin-LICENSE

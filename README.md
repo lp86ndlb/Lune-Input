@@ -4,7 +4,8 @@
   <p><strong>面向 Ubuntu 桌面的中文拼音输入方案</strong></p>
   <p>基于 Fcitx5 和 Rime，沿用朙月拼音的输入习惯。</p>
   <p>
-    <a href="https://github.com/lp86ndlb/Lune-Input/releases/tag/v0.2.0"><strong>下载 v0.2.0</strong></a> ·
+    <a href="https://github.com/lp86ndlb/Lune-Input/releases/download/v0.2.0/lune-input_0.2.0-1_amd64.deb"><strong>下载 .deb</strong></a> ·
+    <a href="https://github.com/lp86ndlb/Lune-Input/releases/tag/v0.2.0">v0.2.0 发布说明</a> ·
     <a href="#安装与升级">安装与升级</a> ·
     <a href="docs/guide.md">使用指南</a> ·
     <a href="#隐私与学习">隐私与学习</a> ·
@@ -31,7 +32,44 @@ Lune 优先显示与已输入音节相符的词，把长词补全和拼写纠错
 
 ## 安装与升级
 
-支持 **Ubuntu 24.04 LTS · GNOME · amd64**。从 [Releases](https://github.com/lp86ndlb/Lune-Input/releases/latest) 下载 `Lune-Input-v0.2.0.tar.gz` 和同页的 `SHA256SUMS`，在下载目录执行以下命令。
+### Ubuntu 24.04 LTS · amd64
+
+[**下载 Lune Input 0.2.0-1 安装包**](https://github.com/lp86ndlb/Lune-Input/releases/download/v0.2.0/lune-input_0.2.0-1_amd64.deb) · [SHA-256 校验文件](https://github.com/lp86ndlb/Lune-Input/releases/download/v0.2.0/lune-input_0.2.0-1_amd64.deb.sha256)
+
+安装包已包含输入集成、词库、图形设置和 X11 候选框动画，无需编译。适用于运行 Ubuntu 24.04 的 64 位 Intel 和 AMD 电脑，目标桌面为 GNOME。
+
+1. 下载安装包，在下载目录打开终端，运行下方命令。APT 会安装所需依赖。
+2. 从应用列表打开 **Lune**，点击 **启用 Lune**。这一步只配置当前账号，替换已有文件前会自动[备份](docs/guide.md#备份与恢复)。
+3. 注销并重新登录。切换到中州韵，输入 `shurufa`，首选应为「输入法」。再次打开 **Lune** 即可进入设置。
+
+```bash
+sudo apt install ./lune-input_0.2.0-1_amd64.deb
+```
+
+如需校验，请将安装包和同名的 `.sha256` 文件放在同一目录，在安装前执行 `sha256sum -c lune-input_0.2.0-1_amd64.deb.sha256`。
+
+<details>
+<summary>命令行启用、升级与卸载</summary>
+
+安装后可用 `lune-input --setup` 代替图形界面的启用步骤。升级时安装新版包，再执行一次该命令，注销后重新登录。从源码安装迁移时，原有的菜单入口可能仍指向旧设置，请使用这条命令完成迁移。
+
+卸载前，每个已启用的账号先以普通用户执行第一条命令，恢复启用前的配置。个人词库和学习记录会保留。所有账号恢复后，管理员执行第二条命令卸载软件包。
+
+```bash
+lune-input --remove
+sudo apt remove lune-input
+```
+
+注销后重新登录，使恢复的配置生效。仅卸载系统包会保留各账号已部署的文件。如已先行卸载，可重新安装同一版本，再执行上述步骤。
+
+</details>
+
+### 从源码安装
+
+<details>
+<summary>基础方案与可选组件的构建命令</summary>
+
+从 [v0.2.0 发布页](https://github.com/lp86ndlb/Lune-Input/releases/tag/v0.2.0) 下载 `Lune-Input-v0.2.0.tar.gz` 和同页的 `SHA256SUMS`，在下载目录执行以下命令。
 
 ```bash
 sha256sum -c SHA256SUMS
@@ -39,7 +77,7 @@ tar -xzf Lune-Input-v0.2.0.tar.gz
 cd Lune-Input-v0.2.0
 ```
 
-### 首次安装
+#### 首次安装
 
 基础方案包含朙月拼音、内置词库、九候选、圆角主题和图形设置。安装脚本会写入当前用户的 Fcitx5 分组、快捷键、外观和 Rime 方案。已有文件在被覆盖前会自动[备份](docs/guide.md#备份与恢复)。请以普通用户身份运行项目脚本。
 
@@ -54,7 +92,7 @@ im-config -n fcitx5
 
 仅使用基础方案时，可直接注销并重新登录。首次部署会编译词库。切换到中州韵后，输入 `shurufa` 验证「输入法」是否出现在候选中。
 
-### 启用或升级输入集成
+#### 启用或升级输入集成
 
 上表中的上下文排序、第二候选纠错和 Shift 原文上屏等功能需要输入集成。完成基础安装后，或从已有的 Lune 版本升级时，在新版源码根目录执行以下命令。安装会保留已有分组、快捷键、外观、词库选择和明确保存的学习偏好。
 
@@ -68,6 +106,10 @@ sudo apt install build-essential pkg-config patch xz-utils fcitx5-modules-dev \
 ```
 
 构建脚本会下载并校验 Ubuntu 的上游源码。已有源码包时可使用 `./scripts/build-integration --archive /path/to/fcitx5-rime_5.1.4.orig.tar.xz`。首次安装后注销并重新登录。已在使用 Fcitx5 时，重启输入法并在「中州韵」菜单中选择「重新部署」。
+
+</details>
+
+### 组件兼容性
 
 | 组件 | 适用环境 | 说明 |
 | --- | --- | --- |
@@ -89,6 +131,8 @@ sudo apt install build-essential pkg-config patch xz-utils fcitx5-modules-dev \
 处理敏感内容时，可在托盘开启「临时无痕」，或在「隐私」中排除指定应用。无痕模式暂停读取上下文、个人学习和 Rime 用户词库读写。浏览器隐私窗口的自动识别受桌面环境限制，详见[隐私控制](docs/guide.md#隐私控制)。
 
 ## 验证与反馈
+
+从本仓库构建安装包，参见 [Debian 打包与验证](packaging/README.md)。
 
 [输入质量评测](tests/README.md) 在隔离的桌面和临时用户目录中回放固定语料，记录前两位命中、按键数、改选和候选框位移。可在 [Issues](https://github.com/lp86ndlb/Lune-Input/issues) 提交系统版本、应用名称、示例拼音和预期候选。请使用虚构文本复现，并移除个人词库、学习记录及截图中的敏感信息。
 

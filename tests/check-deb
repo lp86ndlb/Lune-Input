@@ -1,0 +1,191 @@
+#!/usr/bin/python3
+"""Check a locally built Lune .deb on Ubuntu without installing it on the host."""
+import argparse
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[1]
+DEFAULT = ROOT / "dist/lune-input_0.2.0-1_amd64.deb"
+APP = "io.github.lp86ndlb.LuneInput.Settings"
+PLUGINS = {"lune": ("librime-lune.so", "librime-select.so"),
+           "candidate-width": ("libclassicui-motion.so", "libclassicui-select.so")}
+
+
+def run(*args):
+    result = subprocess.run(args, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    if result.returncode:
+        raise SystemExit(f"{args[0]} failed ({result.returncode})\n{result.stdout[-3000:]}")
+    return result.stdout
+
+
+def require(condition, message):
+    if not condition:
+        raise SystemExit(message)
+
+
+def prepare_database(deb, admin):
+    """Seed only direct dependencies. Never import host files, hooks or scripts."""
+    plan = run("apt-get", "-s", "--no-remove", "--reinstall", "install", deb)
+    fields = run("dpkg-deb", "-f", deb, "Depends")
+    names = set(re.findall(r"(?:^|[,|])\s*([a-z0-9+.-]+)", fields))
+    require({"fcitx5", "fcitx5-rime", "im-config"} <= names, "Incomplete runtime dependencies")
+    query = run("dpkg-query", "-W", "-f=${Package} ${Version} ${db:Status-Status}\n")
+    versions = dict(re.findall(r"^(\S+) (\S+) installed$", query, re.M))
+    missing = names - versions.keys()
+    for name, version in re.findall(r"^Inst ([^: ]+)[^\n(]*\((\S+)", plan, re.M):
+        versions[name] = version
+    require(names <= versions.keys(), f"Unresolved dependencies: {names - versions.keys()}")
+    (admin / "info").mkdir(parents=True)
+    with (admin / "status").open("w") as status:
+        for name in sorted(names):
+            (admin / "info" / f"{name}.list").touch()
+            status.write(f"Package: {name}\nVersion: {versions[name]}\nArchitecture: amd64\n"
+                         "Status: install ok installed\nMaintainer: Test <test@example.invalid>\n"
+                         "Description: Temporary dependency metadata\n\n")
+    print(f"APT simulation passed ({len(names)} direct dependencies, {len(missing)} to install).")
+    return missing
+
+
+def inspect_files(root):
+    app = root / "usr/lib/lune-input"
+    launcher = root / "usr/bin/lune-input"
+    require(launcher.resolve() == app / "lune-input" and os.access(launcher, os.X_OK),
+            "The installed launcher must resolve inside the package")
+    entry = root / "usr/share/applications" / f"{APP}.desktop"
+    if shutil.which("desktop-file-validate"):
+        run("desktop-file-validate", entry)
+    require("Exec=lune-input\n" in entry.read_text(), "Invalid desktop command")
+    require((root / "usr/share/icons/hicolor/scalable/apps" / f"{APP}.svg").is_file(), "Missing icon")
+    require("lune/personal_learning: false" in (app / "rime/lune_integration.yaml").read_text(),
+            "Personal learning must default to off")
+    require({p.name for p in (app / "build").iterdir()} == {s for pair in PLUGINS.values() for s in pair},
+            "Unexpected native plugin set")
+    private = re.compile(r"(^|/)(personal|sync|backups|\.lune-backup-[^/]*|\.ssh|__pycache__)(/|$)"
+                         r"|\.userdb|\.sqlite|\.db($|-)|lune_preferences\.yaml|lune_import_.*\.dict\.yaml"
+                         r"|\.(key|pem|log|pyc)$")
+    for path in (root / "usr").rglob("*"):
+        rel = str(path.relative_to(root))
+        require(not private.search(rel), f"Unexpected private file: {rel}")
+        if path.is_symlink():
+            require(path.resolve().is_relative_to(root) and path.exists(), f"Bad link: {rel}")
+        elif path.is_file():
+            data = path.read_bytes()
+            require(b"SQLite format 3\0" not in data and b"/home/" not in data, f"Local data: {rel}")
+            if path.suffix == ".so":
+                require(data.startswith(b"\x7fELF") and b"/tmp/" not in data, f"Bad plugin: {rel}")
+    print("Launcher, desktop entry, resources, native libraries and privacy checks passed.")
+
+
+def check_user(launcher, reinstall):
+    home = Path.home()
+    fcitx = Path(os.environ["XDG_DATA_HOME"]) / "fcitx5"
+    rime = fcitx / "rime"
+    addon = fcitx / "addon/rime.conf"
+    xinput = home / ".xinputrc"
+    profile = Path(os.environ["XDG_CONFIG_HOME"]) / "fcitx5/profile"
+    profile.parent.mkdir(parents=True)
+    profile.write_text("[Groups/0]\nName=Original\n")
+    addon.parent.mkdir(parents=True)
+    addon.write_text("# previously installed Rime descriptor\n")
+    xinput.write_text("run_im ibus\n")
+    originals = {f: f.read_bytes() for f in (xinput, addon, profile)}
+    shim = home / "bin/im-config"
+    shim.parent.mkdir()
+    shim.write_text('#!/bin/sh\nset -eu\ntest "$*" = "-n fcitx5"\necho "run_im fcitx5" > "$HOME/.xinputrc"\n')
+    shim.chmod(0o755)
+    os.environ["PATH"] = f"{shim.parent}:{os.environ['PATH']}"
+    run(launcher, "--setup")
+    require("DefaultIM=rime" in profile.read_text(), "Initial profile did not select Rime")
+    require(xinput.read_text().strip() == "run_im fcitx5", "User session selection failed")
+    require("librime-select" in addon.read_text(), "Missing Rime integration")
+    require("libclassicui-select" in (fcitx / "addon/classicui.conf").read_text(), "Missing renderer")
+    libs = [home / ".local/lib/fcitx5" / folder / lib for folder, pair in PLUGINS.items() for lib in pair]
+    for path in libs:
+        require(path.read_bytes() == (launcher.resolve().parent / "build" / path.name).read_bytes(),
+                f"Different deployed plugin: {path.name}")
+    run("rime_deployer", "--build", rime, "/usr/share/rime-data", rime / "build")
+    import yaml
+    schema = yaml.safe_load((rime / "build/luna_pinyin_simp.schema.yaml").read_text())
+    require(schema["lune"]["personal_learning"] is False, "Default schema enables personal learning")
+    prefs = rime / "lune_preferences.yaml"
+    db = fcitx / "lune/personal/word-pairs.sqlite3"
+    require(not db.exists(), "Setup created history without consent")
+    db.parent.mkdir(parents=True, exist_ok=True)
+    db.write_bytes(b"synthetic history")
+    prefs.write_text("patch:\n  lune/personal_learning: true\n  menu/page_size: 7\n")
+    keep = {f: f.read_bytes() for f in (prefs, db)}
+    customized = "[Groups/0]\nName=After setup\n"
+    profile.write_text(customized)
+    reinstall()
+    run(launcher, "--setup")
+    require(all(f.read_bytes() == value for f, value in keep.items()), "Reinstall lost preferences")
+    require(profile.read_text() == customized, "Reinstall overwrote the user's active profile")
+    run(launcher, "--remove")
+    backups = Path(os.environ["XDG_STATE_HOME"]) / "lune-input/backups"
+    require(any(p.read_text() == customized for p in backups.rglob("profile")),
+            "Removal did not back up edits to the profile")
+    require(all(f.read_bytes() == value for f, value in (originals | keep).items()),
+            "User removal did not preserve previous settings and history")
+    require(not any(p.exists() for p in libs), "Plugin files left after removal")
+    # The user may have selected a different input method since enabling Lune.
+    run(launcher, "--setup")
+    xinput.write_text("run_im auto\n")
+    run(launcher, "--remove")
+    require(xinput.read_text() == "run_im auto\n", "Removal reset the user's later session selection")
+    print("User configuration, Rime deployment, reinstall, backups and recovery passed.")
+
+
+def check(deb, tmp):
+    home = tmp / "home"
+    home.mkdir()
+    (home / "run").mkdir(mode=0o700)
+    # Do not inherit desktop buses, display, package hooks or custom XDG paths.
+    os.environ.clear()
+    os.environ.update(HOME=str(home), PATH="/usr/bin:/bin:/usr/sbin:/sbin", LC_ALL="C.UTF-8",
+                      PYTHONDONTWRITEBYTECODE="1", XDG_SESSION_TYPE="x11", XDG_CURRENT_DESKTOP="GNOME",
+                      XDG_RUNTIME_DIR=str(home / "run"), XDG_DATA_HOME=str(home / "data"),
+                      XDG_STATE_HOME=str(home / "state"), XDG_CONFIG_HOME=str(home / "config"),
+                      XDG_CACHE_HOME=str(home / "cache"))
+    os.chdir(tmp)
+    require(run("dpkg-deb", "-f", deb, "Package").strip() == "lune-input", "Unexpected package")
+    require(run("dpkg-deb", "-f", deb, "Architecture").strip() == "amd64", "Unexpected architecture")
+    root = tmp / "root"
+    admin = root / "var/lib/dpkg"
+    missing = prepare_database(deb, admin)
+    run("dpkg-deb", "--control", deb, tmp / "control")
+    require({p.name for p in (tmp / "control").iterdir()} <= {"control", "md5sums"},
+            "Unexpected maintainer scripts or control files")
+    dpkg = ("dpkg", "--force-not-root", f"--root={root}", f"--log={tmp}/dpkg.log")
+
+    def install():
+        run(*dpkg, "--install", deb)
+        require(run("dpkg-query", f"--admindir={admin}", "-W", "-f=${Status}", "lune-input")
+                == "install ok installed", "Package not configured")
+
+    install()
+    inspect_files(root)
+    version = run("dpkg-deb", "-f", deb, "Version").strip()
+    launcher = root / "usr/bin/lune-input"
+    if missing:
+        print("SKIPPED per-user activation. Install runtime dependencies first:", ", ".join(sorted(missing)))
+        install()
+    else:
+        require(run(launcher, "--version").strip() == f"Lune Input {version}", "Launcher version mismatch")
+        check_user(launcher, install)
+    run(*dpkg, "--purge", "lune-input")
+    require(not any(p.is_file() or p.is_symlink() for p in (root / "usr").rglob("*")),
+            "Files left behind after dpkg --purge")
+    print("Isolated dpkg install, reinstall and purge passed.")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("deb", type=Path, nargs="?", default=DEFAULT)
+    args = parser.parse_args()
+    require(os.getuid() != 0, "Run this test as a normal user.")
+    with tempfile.TemporaryDirectory(prefix="lune-check-deb-") as directory:
+        check(args.deb.resolve(strict=True), Path(directory).resolve())

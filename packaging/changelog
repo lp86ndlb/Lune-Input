@@ -1,0 +1,6 @@
+lune-input (0.2.0-1) noble; urgency=medium
+
+  * Package the v0.2.0 input integration, X11 renderer and settings for
+    Ubuntu 24.04 amd64 with per-user setup and optional personal learning.
+
+ -- Lune Input <168278005+lp86ndlb@users.noreply.github.com>  Mon, 14 Dec 2026 15:00:00 +0800

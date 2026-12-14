@@ -1,0 +1,143 @@
+#!/usr/bin/python3
+"""Assemble the prebuilt Ubuntu 24.04 amd64 components without installing them."""
+import argparse
+import gzip
+import hashlib
+import os
+from pathlib import Path
+import platform
+import re
+import subprocess
+import tempfile
+
+import yaml
+
+ROOT = Path(__file__).resolve().parents[1]
+APP_ID = "io.github.lp86ndlb.LuneInput.Settings"
+LIBRARIES = ("librime-lune.so", "librime-select.so", "libclassicui-motion.so", "libclassicui-select.so")
+PACKS = ("ai arknights automation computing counterstrike deep genshin humanities mathematics "
+         "mechanical memes places reinforcement robotics science social starrail steam").split()
+# Never recursively copy a checkout, a build directory or an installed user profile.
+RUNTIME = {
+    "fcitx5": "config profile",
+    "fcitx5/conf": "chttrans.conf classicui.conf notifications.conf pinyin.conf punctuation.conf rime.conf",
+    "inputmethod": "keyboard-cn.conf rime.conf",
+    "icons": f"fcitx-rime.svg lune-input-english.svg {APP_ID}.svg",
+    "themes/catppuccin-mocha-mauve": "arrow.png highlight.svg panel.svg radio.png theme.conf",
+    "rime": ("default.custom.yaml essay.txt local_it.dict.yaml local_long.dict.yaml local_symbols.yaml "
+             "local_terms.dict.yaml local_terms.schema.yaml luna_pinyin_simp.custom.yaml lune_dictionary.yaml "
+             "lune_integration.yaml lune_lexicon.dict.yaml lune_navigation.yaml lune_punctuation.yaml "
+             "lune_symbol_words.yaml melt_eng.dict.yaml melt_eng.schema.yaml"),
+    "rime/en_dicts": "cn_en.txt en.dict.yaml en_ext.dict.yaml",
+    "rime/packs": " ".join(f"lune_pack_{name}.dict.yaml" for name in PACKS),
+    "scripts": "lune_lexicons.py lune_privacy.py",
+}
+LICENSES = ("GPL-3.txt catppuccin-LICENSE fcitx5-LGPL-2.1-or-later.txt fcitx5-debian-copyright "
+            "fcitx5-rime-debian-copyright rime-essay-AUTHORS rime-essay-LICENSE rime-ice-LICENSE "
+            "rime-prelude-debian-copyright thuocl-LICENSE thuocl-README.md").split()
+PRIVATE = re.compile(rb"/(?:home|root|tmp|run/user|Users)/|SQLite format 3\x00|-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----")
+
+
+def stage(src, dest, mode=0o644):
+    if src.resolve(strict=True) != src or not src.is_file():
+        raise ValueError(f"Invalid package input: {src.name}")
+    data = src.read_bytes()
+    if PRIVATE.search(data):
+        raise ValueError(f"Private data or local build path in {src.name}. Rebuild from clean sources.")
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    dest.write_bytes(data)
+    dest.chmod(mode)
+
+
+def payload(pkg):
+    app = pkg / "usr/lib/lune-input"
+    for folder, names in RUNTIME.items():
+        for name in names.split():
+            stage(ROOT / folder / name, app / folder / name)
+    for name in ("fcitx-rime-rounded-white.svg", "org.fcitx.Fcitx5.fcitx-rime.svg"):
+        (app / "icons" / name).symlink_to("fcitx-rime.svg")
+    for name in ("install", "lune-settings", "update-rime-it-dict"):
+        stage(ROOT / "scripts" / name, app / "scripts" / name, 0o755)
+    config = yaml.safe_load((app / "rime/lune_integration.yaml").read_text())
+    if config["patch"].get("lune/personal_learning") is not False:
+        raise ValueError("Packaged personal training must default to false")
+    catalog = yaml.safe_load((app / "rime/lune_lexicon.dict.yaml").read_text())
+    if set(catalog["import_tables"]) != {"luna_pinyin", *(f"lune_pack_{p}" for p in PACKS)}:
+        raise ValueError("Unexpected vocabulary catalog. Check the public pack list.")
+
+    for name in LIBRARIES:
+        target = app / "build" / name
+        stage(ROOT / "build" / name, target)
+        header = target.read_bytes()[:20]
+        if not (header.startswith(b"\x7fELF\x02\x01") and header[16:20] == b"\x03\x00\x3e\x00"):
+            raise ValueError(f"Expected an amd64 shared object: {name}")
+        subprocess.run(["strip", "--strip-unneeded", target], check=True)
+
+    stage(ROOT / "packaging/lune-input", app / "lune-input", 0o755)
+    (pkg / "usr/bin").mkdir()
+    (pkg / "usr/bin/lune-input").symlink_to("../lib/lune-input/lune-input")
+    desktop = f"{APP_ID}.desktop"
+    stage(ROOT / "packaging" / desktop, pkg / "usr/share/applications" / desktop)
+    icon = f"{APP_ID}.svg"
+    stage(ROOT / "icons" / icon, pkg / "usr/share/icons/hicolor/scalable/apps" / icon)
+    doc = pkg / "usr/share/doc/lune-input"
+    stage(ROOT / "packaging/copyright", doc / "copyright")
+    for name in LICENSES:
+        stage(ROOT / "licenses" / name, doc / "licenses" / name)
+    for dep in ("libime-data", "libime-data-language-model", "rime-data-luna-pinyin"):
+        stage(Path("/usr/share/doc") / dep / "copyright", doc / "licenses" / f"{dep}-copyright")
+    changes = (ROOT / "packaging/changelog").read_bytes()
+    (doc / "changelog.Debian.gz").write_bytes(gzip.compress(changes, mtime=0))
+
+
+def build(work, output):
+    def run(*args):
+        return subprocess.check_output(args, cwd=work, text=True).strip()
+
+    pkg = Path("debian/lune-input")
+    for name in ("control", "changelog"):
+        stage(ROOT / "packaging" / name, work / "debian" / name)
+    version = run("dpkg-parsechangelog", "-SVersion")
+    epoch = int(os.environ.setdefault("SOURCE_DATE_EPOCH", run("dpkg-parsechangelog", "-STimestamp")))
+    payload(work / pkg)
+    (work / pkg / "usr/lib/lune-input/VERSION").write_text(version + "\n")
+    (work / pkg / "DEBIAN").mkdir()
+    run("dpkg-shlibdeps", *(pkg / "usr/lib/lune-input/build" / name for name in LIBRARIES))
+    run("dpkg-gencontrol", "-plune-input", f"-P{pkg}")
+    with (work / pkg / "DEBIAN/md5sums").open("w") as sums:
+        for file in sorted((work / pkg / "usr").rglob("*")):
+            if not file.is_symlink() and file.is_file():
+                digest = hashlib.md5(file.read_bytes(), usedforsecurity=False).hexdigest()
+                print(digest, file.relative_to(work / pkg), sep="  ", file=sums)
+    for file in (work / pkg, *(work / pkg).rglob("*")):
+        os.utime(file, (epoch, epoch), follow_symlinks=False)
+    filename = f"lune-input_{version}_amd64.deb"
+    run("dpkg-deb", "--build", "--root-owner-group", "-Zxz", "-z6", "--threads-max=1", pkg, filename)
+    digest = hashlib.sha256((work / filename).read_bytes()).hexdigest()
+    checksum = filename + ".sha256"
+    (work / checksum).write_text(f"{digest}  {filename}\n")
+    for name in (filename, checksum):
+        (work / name).replace(output / name)
+        print(output / name)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output-dir", type=Path, default=ROOT / "dist")
+    args = parser.parse_args()
+    system = platform.freedesktop_os_release()
+    if (system["ID"], system["VERSION_ID"], platform.machine()) != ("ubuntu", "24.04", "x86_64"):
+        parser.error("Build on Ubuntu 24.04 amd64.")
+    if not all((ROOT / "build" / name).is_file() for name in LIBRARIES):
+        parser.error("Run scripts/build-integration and scripts/build-renderer first.")
+    os.umask(0o022)
+    args.output_dir.mkdir(parents=True, exist_ok=True)
+    try:
+        with tempfile.TemporaryDirectory(dir=args.output_dir) as tmp:
+            build(Path(tmp).resolve(), args.output_dir)
+    except (ValueError, OSError, subprocess.CalledProcessError) as error:
+        parser.exit(1, f"{error}\n")
+
+
+if __name__ == "__main__":
+    main()

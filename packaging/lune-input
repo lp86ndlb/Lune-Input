@@ -1,0 +1,159 @@
+#!/usr/bin/python3
+"""Initialize or restore the current account for the Lune Input Debian package."""
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import runpy
+import shutil
+import subprocess
+import sys
+import tempfile
+
+ROOT = Path(__file__).resolve().parent
+VERSION = (ROOT / "VERSION").read_text().strip()
+sys.path.insert(0, str(ROOT / "scripts"))
+installer = runpy.run_path(str(ROOT / "scripts/install"))
+STATE = installer["STATE"] / "lune-input"
+RECEIPT = STATE / "package.json"
+DATA = installer["DATA"] / "fcitx5"
+SETTINGS = DATA / "lune/settings.py"
+XINPUT = Path.home() / ".xinputrc"
+
+
+class InstallError:
+    @staticmethod
+    def exit(status, message):
+        raise ValueError(message.strip())
+
+
+def restore(changed):
+    """Restore individual files atomically, keeping original backups for recovery."""
+    for dest, saved in reversed(changed.items()):
+        if saved is None:
+            dest.unlink(missing_ok=True)
+        else:
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            with tempfile.TemporaryDirectory(dir=dest.parent) as folder:
+                temp = Path(folder) / "original"
+                shutil.copy2(saved, temp, follow_symlinks=False)
+                temp.replace(dest)
+
+
+def setup(receipt):
+    args = argparse.Namespace(with_renderer=True, with_integration=True, upgrade_integration=False)
+    files = installer["install_plan"](args, InstallError, packaged=True)
+    # Generate the account selector off to the side, then back up and replace
+    # it with the other files. im-config never runs in the system account.
+    if not XINPUT.is_file() or b"run_im fcitx5" not in XINPUT.read_bytes().splitlines():
+        with tempfile.TemporaryDirectory() as folder:
+            subprocess.run(["im-config", "-n", "fcitx5"], env=dict(os.environ, HOME=folder), check=True)
+            files[XINPUT] = (Path(folder) / ".xinputrc").read_bytes()
+
+    changed = {}
+    try:
+        installer["apply_files"](files, installer["new_backup"](), changed)
+        records = receipt.setdefault("files", {})
+        for dest, saved in changed.items():
+            # Keep the pre-Lune original across upgrades and repeated setup.
+            record = records.setdefault(str(dest), {"original": str(saved) if saved else None})
+            record["sha256"] = hashlib.sha256(dest.read_bytes()).hexdigest()
+        receipt["version"] = VERSION
+        with tempfile.NamedTemporaryFile("w", dir=STATE, delete=False) as f:
+            temp = Path(f.name)
+            json.dump(receipt, f)
+        temp.replace(RECEIPT)
+    except BaseException:
+        restore(changed)
+        raise
+
+
+def remove(receipt):
+    """Restore only files actually replaced by this package for this account."""
+    if not receipt:
+        return "当前账号没有通过安装包启用 Lune。"
+    backup = installer["new_backup"]()
+    changed = {}
+    for name, record in receipt["files"].items():
+        dest = Path(name)
+        saved = Path(record["original"]) if record["original"] else None
+        if saved and not (saved.is_file() or saved.is_symlink()):
+            raise ValueError(f"缺少原始备份，已停止恢复。\n{saved}")
+        if dest.is_symlink() or (dest.is_file() and hashlib.sha256(dest.read_bytes()).hexdigest() != record["sha256"]):
+            if dest == XINPUT:
+                continue  # The user has since selected a different input method.
+            copy = backup / dest.relative_to(dest.anchor)
+            copy.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+            shutil.copy2(dest, copy, follow_symlinks=False)
+        changed[dest] = saved
+    restore(changed)
+    RECEIPT.unlink()
+    if backup.exists():
+        print(f"已备份启用后修改的文件至 {backup}")
+    return "已恢复启用前的配置，保留个人词库和学习记录。请注销后重新登录。"
+
+
+def configure(removing):
+    STATE.mkdir(parents=True, exist_ok=True, mode=0o700)
+    with installer["catalog_lock"](DATA / "rime"):
+        receipt = json.loads(RECEIPT.read_text()) if RECEIPT.exists() else {}
+        if removing:
+            return remove(receipt)
+        setup(receipt)
+    return "已为当前账号启用 Lune。请注销后重新登录，再打开 Lune 调整设置。"
+
+
+def dialog(title, text, action=None, error=False):
+    import gi
+    gi.require_version("Gtk", "3.0")
+    from gi.repository import Gtk
+    Gtk.Window.set_default_icon_name(installer["APP_ID"])
+    box = Gtk.MessageDialog(message_type=Gtk.MessageType.ERROR if error else Gtk.MessageType.INFO,
+                            buttons=Gtk.ButtonsType.NONE, text=title)
+    box.set_title("Lune")
+    box.format_secondary_text(text)
+    if action:
+        box.add_button("取消", Gtk.ResponseType.CANCEL)
+        box.add_button(action, Gtk.ResponseType.OK).get_style_context().add_class("suggested-action")
+    else:
+        box.add_button("关闭", Gtk.ResponseType.OK)
+    result = box.run()
+    box.destroy()
+    return result == Gtk.ResponseType.OK
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    actions = parser.add_mutually_exclusive_group()
+    actions.add_argument("--setup", action="store_true", help="enable or update Lune for the current user")
+    actions.add_argument("--remove", action="store_true", help="restore the previous account configuration")
+    parser.add_argument("--version", action="version", version=f"Lune Input {VERSION}")
+    args = parser.parse_args()
+    if os.geteuid() == 0:
+        parser.error("请使用桌面账号运行 lune-input，无需 sudo。")
+    gui = not (args.setup or args.remove)
+    try:
+        if gui:
+            if RECEIPT.exists() and SETTINGS.is_file() and json.loads(RECEIPT.read_text())["version"] == VERSION:
+                os.execl(sys.executable, sys.executable, str(SETTINGS))
+            if not dialog("启用 Lune 输入法", "将为当前账号选择 Fcitx5，安装朙月拼音、词库和圆角主题。"
+                          "替换配置前会自动备份。个人联想训练默认关闭。\n\n完成后请注销并重新登录。",
+                          action="启用 Lune"):
+                return 0
+        message = configure(args.remove)
+    except (OSError, ValueError, KeyError, subprocess.CalledProcessError) as error:
+        if gui:
+            dialog("无法配置 Lune", str(error), error=True)
+        else:
+            print(error, file=sys.stderr)
+        return 1
+    if gui:
+        dialog("配置完成", message)
+    else:
+        print(message)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

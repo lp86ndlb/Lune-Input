@@ -105,7 +105,11 @@ def main():
                     *[p for p in (headers / "Fcitx5").glob("*") if p.is_dir()],
                     *[p for p in (headers / "Fcitx5/Module/fcitx-module").glob("*") if p.is_dir()]]
         glib = shlex.split(subprocess.check_output(["pkg-config", "--cflags", "--libs", "glib-2.0"], text=True))
-        flags = [*[arg for arg in glib if arg.startswith('-I')],
+        # Keep local checkout, headers and random build directories out of __FILE__.
+        maps = [f"-ffile-prefix-map={ROOT}=/usr/src/lune-input",
+                f"-ffile-prefix-map={headers}=/usr/include",
+                f"-ffile-prefix-map={work}=/usr/src/lune-input/build"]
+        flags = [*maps, *[arg for arg in glib if arg.startswith('-I')],
                  "-std=c++17", "-O2", "-fPIC", "-fvisibility=hidden", "-pthread",
                  '-DRIME_DATA_DIR="/usr/share/rime-data"', '-DFCITX_RIME_VERSION="5.1.4"',
                  '-DFCITX_GETTEXT_DOMAIN="fcitx5-rime"', '-DFCITX_INSTALL_LOCALEDIR="/usr/share/locale"',
@@ -139,7 +143,7 @@ def main():
                         "-l:libglog.so.1", "-l:librime.so.1", "-l:libIMECore.so.0", "-lsqlite3", "-lfmt",
                         "-l:libxcb.so.1", *glib], check=True)
         selector = work / "librime-select.so"
-        subprocess.run(["cc", "-shared", "-fPIC", f'-DVENDOR_PATH="{VENDOR}"',
+        subprocess.run(["cc", "-shared", "-fPIC", *maps, f'-DVENDOR_PATH="{VENDOR}"',
                         f'-DVENDOR_DIGEST="{VENDOR_SHA}"', '-DVARIANT_FILE="librime-lune.so"',
                         ROOT / "renderer/select.c", "-o", selector, *glib, "-ldl"], check=True)
         for library in (enhanced, selector):

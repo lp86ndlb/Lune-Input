@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Lune
+GenericName=Input Method Settings
+GenericName[zh_CN]=输入法设置
+Comment=Set up Lune Input and configure Pinyin, dictionaries and privacy
+Comment[zh_CN]=启用 Lune 输入法，管理拼音、词库及隐私设置
+Exec=lune-input
+Icon=io.github.lp86ndlb.LuneInput.Settings
+Terminal=false
+Categories=Settings;
+Keywords=Rime;Fcitx;Pinyin;Chinese;
+Keywords[zh_CN]=Rime;Fcitx;拼音;中文输入法;

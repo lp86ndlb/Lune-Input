@@ -27,17 +27,17 @@ def install():
                         help="add or update the integration on an existing Lune installation")
     args = parser.parse_args()
     with catalog_lock(DATA / "fcitx5/rime"):
-        install_files(args, parser)
+        apply_files(install_plan(args, parser), new_backup())
 
 
-def install_files(args, parser):
+def install_plan(args, parser, *, packaged=False):
     fcitx = DATA / "fcitx5"
     rime = fcitx / "rime"
     theme = "themes/catppuccin-mocha-mauve"
     # Older installs may predate the settings app or the pack catalog.
     installed = (fcitx / "lune/settings.py").is_file() or (rime / INDEX).is_file() or (
         (fcitx / theme / "theme.conf").is_file() and (rime / "local_terms.dict.yaml").is_file())
-    preserve = installed or args.with_renderer
+    preserve = installed or (args.with_renderer and not packaged)
     files = {}
 
     def include(folder, names, target, *, defaults=False):
@@ -122,6 +122,9 @@ def install_files(args, parser):
         "Categories=Settings;\nKeywords=Rime;Fcitx;Pinyin;\n"
         "Keywords[zh_CN]=Rime;Fcitx;拼音;输入法;设置;\n"
     ).encode()
+    if packaged:
+        # The package provides a system launcher that also handles upgrades.
+        del files[DATA / "applications" / f"{APP_ID}.desktop"]
     if args.with_integration or args.upgrade_integration:
         library = HOME / ".local/lib/fcitx5/lune"
         include("build", "librime-lune.so librime-select.so", library)
@@ -145,12 +148,21 @@ def install_files(args, parser):
         if isinstance(src, Path) and not src.is_file():
             parser.exit(1, f"找不到 {src}。输入集成请先运行 scripts/build-integration，动画组件请先运行 scripts/build-renderer。\n")
 
-    backup = STATE / "lune-input/backups" / datetime.now().strftime("%Y%m%d-%H%M%S-%f")
+    return files
+
+
+def new_backup():
+    return STATE / "lune-input/backups" / datetime.now().strftime("%Y%m%d-%H%M%S-%f")
+
+
+def apply_files(files, backup, changed=None):
+    """Install the plan, recording only successful replacements for rollback."""
     icons_changed = False
     for dest, src in files.items():
         data = src.read_bytes() if isinstance(src, Path) else src
         if dest.is_file() and dest.read_bytes() == data:
             continue
+        saved = None
         if dest.exists() or dest.is_symlink():
             saved = backup / dest.relative_to(dest.anchor)
             saved.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
@@ -162,15 +174,18 @@ def install_files(args, parser):
                 handle.write(data)
                 handle.flush()
                 tmp.chmod(0o755 if dest.name == "update-rime-it-dict" else 0o644)
-                if dest == index and dest.is_file():
+                if dest.name == INDEX and dest.is_file():
                     # Rime's source timestamp has one-second precision.
                     stamp = max(tmp.stat().st_mtime, int(dest.stat().st_mtime) + 1)
                     os.utime(tmp, (stamp, stamp))
                 tmp.replace(dest)
+                if changed is not None:
+                    changed[dest] = saved
             finally:
                 tmp.unlink(missing_ok=True)
-        icons_changed |= dest in (app_icon, tray_icon)
+        icons_changed |= dest.parent == DATA / "icons/hicolor/scalable/apps"
     if icons_changed:
+        icon_theme = DATA / "icons/hicolor"
         os.utime(icon_theme)
         updater = shutil.which("gtk-update-icon-cache")
         if updater and (icon_theme / "icon-theme.cache").is_file():

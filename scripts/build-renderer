@@ -55,7 +55,11 @@ def build():
                     *(headers / p for p in ("cairo", "harfbuzz", "pango-1.0", "gdk-pixbuf-2.0")),
                     source / "src/lib", source / "src/modules/xcb"]
         gio_flags = shlex.split(subprocess.check_output(["pkg-config", "--cflags", "gio-unix-2.0"], text=True))
-        flags = ["-std=c++17", "-O2", "-fPIC", "-fvisibility=hidden", "-pthread", *gio_flags,
+        # Keep local checkout, headers and random build directories out of __FILE__.
+        maps = [f"-ffile-prefix-map={ROOT}=/usr/src/lune-input",
+                f"-ffile-prefix-map={headers}=/usr/include",
+                f"-ffile-prefix-map={work}=/usr/src/lune-input/build"]
+        flags = [*maps, "-std=c++17", "-O2", "-fPIC", "-fvisibility=hidden", "-pthread", *gio_flags,
                  *[f"-I{p}" for p in includes if p.is_dir()]]
 
         def compile_unit(name):
@@ -71,7 +75,7 @@ def build():
             "-l:libglib-2.0.so.0", "-lfmt")
         selector = work / "libclassicui-select.so"
         glib = shlex.split(subprocess.check_output(["pkg-config", "--cflags", "--libs", "glib-2.0"], text=True))
-        run("cc", "-shared", "-fPIC", f'-DVENDOR_DIGEST="{VENDOR_SHA}"',
+        run("cc", "-shared", "-fPIC", *maps, f'-DVENDOR_DIGEST="{VENDOR_SHA}"',
             ROOT / "renderer/select.c", "-o", selector, *glib, "-ldl")
         for library in (motion, selector):
             library.replace(output / library.name)
