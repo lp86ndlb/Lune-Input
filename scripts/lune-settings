@@ -63,6 +63,7 @@ LEGACY_FUZZY = {
 TABLES = {"english": "table_translator@melt_eng", "mixed": "table_translator@cn_en",
           "terms": "table_translator@local_terms"}
 SCALAR = {"hints": "lune/spelling_hints", "symbols": "lune/symbol_candidates",
+          "neighbor": "lune/neighbor_hints", "edit_phrase": "lune/edit_phrase",
           "context": "lune/context_candidates", "personal": "lune/personal_learning", "count": "menu/page_size",
           "single_slots": "lune/single_char_slots", "quality": "melt_eng/initial_quality"}
 ARROW_BINDINGS = {"Left": "previous_candidate", "Right": "next_candidate",
@@ -169,6 +170,8 @@ class Settings:
             "private_apps": str(rime.get("LunePrivateApps", "")),
             "raw": enabled(rime.get("LuneRawOnShift", False)),
             "hints": enabled(active(SCALAR["hints"], patch, schema, False)),
+            "neighbor": enabled(active(SCALAR["neighbor"], patch, schema, False)),
+            "edit_phrase": enabled(active(SCALAR["edit_phrase"], patch, schema, False)),
             "symbols": enabled(active(SCALAR["symbols"], patch, schema, False)),
             "context": enabled(active(SCALAR["context"], patch, schema, False)),
             "personal": enabled(active(SCALAR["personal"], patch, schema, False)),
@@ -245,7 +248,7 @@ class Settings:
 class Window(Gtk.ApplicationWindow):
     def __init__(self, app, settings):
         super().__init__(application=app, title="Lune 输入法设置")
-        self.set_default_size(540, 430)
+        self.set_default_size(540, 500)
         self.settings = settings
         self.getters = {}
         self.controls = {}
@@ -264,7 +267,7 @@ class Window(Gtk.ApplicationWindow):
         self.status = Gtk.Label(xalign=0, wrap=True)
         body.pack_end(self.status, False, False, 0)
 
-        self.page("输入")
+        self.page("输入", scroll=True)
         self.toggle("candidate_arrows", "左右方向键选词",
                     "默认按 ← 跳到音节开头，按 → 前进一个字母。开启后，在拼音末尾用左右键选词。")
         native_tip = "" if settings.integration else "（需启用 Lune 输入集成）"
@@ -272,6 +275,13 @@ class Window(Gtk.ApplicationWindow):
                     settings.integration)
         self.toggle("hints", "第二候选提示拼音纠错", "如 qiing → qing、hsang → shang。按 2 改拼音，再选字。每页至少两项。" + native_tip,
                     settings.integration)
+        for name, title, help_text in (
+            ("neighbor", "QWERTY 邻键纠错", "如 wodaxian → 我发现。保留原拼音和首选，按 2 直接输入标有〔邻键〕的词。"),
+            ("edit_phrase", "编辑时保留整句候选", "在拼音中间修改时，第一项可选光标前的字词，第二项可选整句。"),
+        ):
+            available = settings.integration and active(SCALAR[name], {}, settings.schema, None) is not None
+            tip = "" if available else "（需启用新版 Lune 输入集成）"
+            self.toggle(name, title, help_text + tip, available)
         suggestions_tip = "" if settings.suggestions else "（需启用新版 Lune 输入集成）"
         self.toggle("symbols", "符号候选", "例如 sheshidu → ℃、pi → π、oumu → Ω，按候选编号即可输入。" + suggestions_tip,
                     settings.suggestions)
@@ -349,10 +359,14 @@ class Window(Gtk.ApplicationWindow):
         self.refresh()
         self.show_all()
 
-    def page(self, name):
+    def page(self, name, *, scroll=False):
         self.grid = Gtk.Grid(column_spacing=16, row_spacing=14, margin=16)
         self.row_number = 0
-        self.tabs.append_page(self.grid, Gtk.Label(label=name))
+        page = self.grid
+        if scroll:
+            page = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER)
+            page.add(self.grid)
+        self.tabs.append_page(page, Gtk.Label(label=name))
 
     def row(self, title, help_text, widget):
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3)

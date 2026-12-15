@@ -4,7 +4,7 @@
   <p><strong>面向 Ubuntu 桌面的中文拼音输入方案</strong></p>
   <p>基于 Fcitx5 和 Rime，沿用朙月拼音的输入习惯。</p>
   <p>
-    <a href="https://github.com/lp86ndlb/Lune-Input/releases/download/v0.2.0/lune-input_0.2.0-1_amd64.deb"><strong>下载 .deb</strong></a> ·
+    <a href="https://github.com/lp86ndlb/Lune-Input/releases/download/v0.2.0/lune-input_0.2.0-2_amd64.deb"><strong>下载 .deb</strong></a> ·
     <a href="https://github.com/lp86ndlb/Lune-Input/releases/tag/v0.2.0">v0.2.0 发布说明</a> ·
     <a href="#安装与升级">安装与升级</a> ·
     <a href="docs/guide.md">使用指南</a> ·
@@ -26,15 +26,17 @@ Lune 优先显示与已输入音节相符的词，把长词补全和拼写纠错
 | 在已有文字中补字 | 输入 `ba` 时，「太小了」后优先显示「吧」，在「请」和「门关上」之间优先显示「把」。 |
 | 分段输入专业词 | 选中「手眼」后，输入 `biao`，第二候选可选「标定」。支持全拼、简拼和混拼。 |
 | 纠正错序或重复按键 | 输入 `hsang` 或 `qiing` 时，按 2 将拼音改为 `shang` 或 `qing`，再选字。 |
+| 误按相邻字母 | 将 `wofaxian` 中的 `f` 误按为 `d` 或 `g`，首选仍按原拼音排列。第二位出现「我发现〔邻键〕」时，按 2 直接输入「我发现」。 |
+| 回到拼音中间修改 | 在 `wfaxian` 的 `w` 后放置光标，按 1 选「我」后继续选字，按 2 可直接输入「我发现」。 |
 | 编辑拼音与切换语言 | ← 按音节回退，→ 逐字母前进。输入英文后轻按任一 Shift，原文上屏并切换到英文。 |
 
-在应用列表打开 **Lune**，或通过托盘 **Lune Input → 配置…** 调整输入、标点、模糊音、候选框、词库和隐私设置。[使用指南](docs/guide.md) 收录了按键表、专业词库导入方法和配置示例。
+在应用列表打开 **Lune**，或通过托盘 **Lune Input → 配置…** 调整输入、标点、模糊音、候选框、词库和隐私设置。[邻键纠错和整句候选](docs/guide.md#拼写纠错)可在「输入」页分别关闭。[使用指南](docs/guide.md) 收录了按键表、专业词库导入方法和配置示例。
 
 ## 安装与升级
 
 ### Ubuntu 24.04 LTS · amd64
 
-[**下载 Lune Input 0.2.0-1 安装包**](https://github.com/lp86ndlb/Lune-Input/releases/download/v0.2.0/lune-input_0.2.0-1_amd64.deb) · [SHA-256 校验文件](https://github.com/lp86ndlb/Lune-Input/releases/download/v0.2.0/lune-input_0.2.0-1_amd64.deb.sha256)
+[**下载 Lune Input 0.2.0-2 安装包**](https://github.com/lp86ndlb/Lune-Input/releases/download/v0.2.0/lune-input_0.2.0-2_amd64.deb) · [SHA-256 校验文件](https://github.com/lp86ndlb/Lune-Input/releases/download/v0.2.0/lune-input_0.2.0-2_amd64.deb.sha256)
 
 安装包已包含输入集成、词库、图形设置和 X11 候选框动画，无需编译。适用于运行 Ubuntu 24.04 的 64 位 Intel 和 AMD 电脑，目标桌面为 GNOME。
 
@@ -43,15 +45,17 @@ Lune 优先显示与已输入音节相符的词，把长词补全和拼写纠错
 3. 注销并重新登录。切换到中州韵，输入 `shurufa`，首选应为「输入法」。再次打开 **Lune** 即可进入设置。
 
 ```bash
-sudo apt install ./lune-input_0.2.0-1_amd64.deb
+sudo apt install ./lune-input_0.2.0-2_amd64.deb
 ```
 
-如需校验，请将安装包和同名的 `.sha256` 文件放在同一目录，在安装前执行 `sha256sum -c lune-input_0.2.0-1_amd64.deb.sha256`。
+**从旧版升级**　安装新版包后，用普通用户运行 `lune-input --setup`，再注销并重新登录。
+
+如需校验，请将安装包和同名的 `.sha256` 文件放在同一目录，在安装前执行 `sha256sum -c lune-input_0.2.0-2_amd64.deb.sha256`。
 
 <details>
 <summary>命令行启用、升级与卸载</summary>
 
-安装后可用 `lune-input --setup` 代替图形界面的启用步骤。升级时安装新版包，再执行一次该命令，注销后重新登录。从源码安装迁移时，原有的菜单入口可能仍指向旧设置，请使用这条命令完成迁移。
+安装后可用 `lune-input --setup` 代替图形界面的启用步骤。从源码安装迁移时，原有的菜单入口可能仍指向旧设置，请使用这条命令完成迁移。
 
 卸载前，每个已启用的账号先以普通用户执行第一条命令，恢复启用前的配置。个人词库和学习记录会保留。所有账号恢复后，管理员执行第二条命令卸载软件包。
 
@@ -69,12 +73,12 @@ sudo apt remove lune-input
 <details>
 <summary>基础方案与可选组件的构建命令</summary>
 
-从 [v0.2.0 发布页](https://github.com/lp86ndlb/Lune-Input/releases/tag/v0.2.0) 下载 `Lune-Input-v0.2.0.tar.gz` 和同页的 `SHA256SUMS`，在下载目录执行以下命令。
+从 [v0.2.0 发布页](https://github.com/lp86ndlb/Lune-Input/releases/tag/v0.2.0) 下载 `Lune-Input-v0.2.0-2.tar.gz` 和同页的 `Lune-Input-v0.2.0-2.tar.gz.sha256`，在下载目录执行以下命令。
 
 ```bash
-sha256sum -c SHA256SUMS
-tar -xzf Lune-Input-v0.2.0.tar.gz
-cd Lune-Input-v0.2.0
+sha256sum -c Lune-Input-v0.2.0-2.tar.gz.sha256
+tar -xzf Lune-Input-v0.2.0-2.tar.gz
+cd Lune-Input-v0.2.0-2
 ```
 
 #### 首次安装

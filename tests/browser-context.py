@@ -28,6 +28,8 @@ def check():
     for markup in ("<p>你好，主任</p>", "<span>你好，</span><strong>主任</strong>",
                    "<p>你好，</p><p>主任</p>"):
         steps.append(("rich", "你好，主任", 3, 3, markup))
+    steps.extend([("multi", "", 0, 0), ("single", "", 0, 0), ("rich", "", 0, 0),
+                  ("multi", "", 0, 0), ("single", "", 0, 0)])
     page = home / "form.html"
     page.write_text("""<!doctype html><meta charset="utf-8"><meta name="google" content="notranslate">
 <input id="single"><textarea id="multi"></textarea><div contenteditable="true" id="rich"></div>
@@ -45,7 +47,7 @@ function advance() {
   if (field.isContentEditable) {
     if (markup) field.innerHTML = markup;
     else field.textContent = value;
-    const node = markup ? field.firstChild.firstChild : field.firstChild;
+    const node = markup ? field.firstChild.firstChild : (field.firstChild || field);
     const range = document.createRange();
     range.setStart(node, start);
     range.setEnd(node, end);
@@ -134,7 +136,12 @@ advance();
         verify(25, "ban", "你好，班主任", "space")
         verify(26, "ban", "你好，班主任", "space")
         verify(27, "ban", "你好，办主任", "space")  # the next paragraph is unrelated
-        print("浏览器真实按键验证通过，覆盖前后文、长词补全、快速连续输入、选区、密码框和联想开关。")
+        verify(28, "wodaxian", "我发现")
+        verify(29, "wogaxian", "我发现")
+        verify(30, [*"wfaxian", "Left", "Left"], "我发现")
+        verify(31, [*"wofaxian", "Left", "Left", "BackSpace", "BackSpace", "n", "i"], "你发现")
+        verify(32, [*"wodaxian", "Left", "Left", "Delete", "f"], "我发现")
+        print("浏览器真实按键验证通过，覆盖前后文、长词补全、快速连续输入、选区、密码框、联想开关、邻键和整句编辑。")
 
 
 if __name__ == "__main__":

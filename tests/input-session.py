@@ -210,6 +210,94 @@ def check():
             ctx.ProcessKeyEventBatch(arrow, 0, 0, True, 0)
             assert not handled
 
+    def test_edit_and_neighbors():
+        left = 0xff51
+
+        def neighbors(raw):
+            return [entry.replace(" ", "") for entry in type_word(raw)]
+
+        def edit(raw):
+            type_word(raw)
+            key(left)
+            key(left)
+            return panel()
+
+        def click_second(expected):
+            commits = []
+            match = ctx.connect_to_signal("CommitString", lambda value: commits.append(str(value)))
+            ctx.SelectCandidate(1)
+            assert not panel()
+            match.remove()
+            assert commits == [expected], commits
+
+        # The normal pronunciation and the user's raw keystrokes are preserved.
+        for raw, word in (("daxian", "发现"), ("wodaxian", "我发现"), ("wogaxian", "我发现"),
+                          ("wgaxian", "我发现"), ("wo'da'xian", "我发现"),
+                          ("wodaxianle", "我发现了"), ("woyijingdaxian", "我已经发现"),
+                          ("shuruda", "输入法"), ("shuruga", "输入法"), ("mingtiam", "明天")):
+            words = neighbors(raw)
+            assert words[1:2] == [word + "〔邻键〕"] and word not in words, (raw, words)
+            assert preedit_text.replace("'", "") == raw.replace("'", ""), (raw, preedit_text)
+            if raw == "daxian":
+                assert words[0] == "大仙", words
+        click_second("明天")
+        assert neighbors("wogaxian")[1] == "我发现〔邻键〕"
+        assert key(ord("2")) == ["我发现"] and not panel()
+        for raw in ("wofaxian", "faxian", "fadian", "dangan", "fangda", "fangfa", "wofadian",
+                    "nihaoshijie", "zhongguoi", "hello", "python", "linuxxitong", "wo'daxi'an"):
+            assert not any("〔邻键〕" in item for item in type_word(raw)), (raw, candidates)
+
+        words = edit("wfaxian")
+        assert words[:2] == ["我", "我发现"] and caret == 1, (words, caret)
+        assert key(ord("1")) == [] and panel()[0] == "发现"
+        assert key(32) == ["我发现"]
+        for raw, expected in (("wfaxian", "我发现"), ("wo'fa'xian", "我发现"),
+                              ("shurufa", "输入法"), ("nihaoma", "你好吗")):
+            words = edit(raw)
+            assert words[1] == expected and words.count(expected) == 1, (raw, words)
+            assert key(ord("2")) == [expected] and not panel()
+        edit("wofaxian")
+        key(0xff08)  # BackSpace leaves w|faxian
+        assert panel()[:2] == ["我", "我发现"]
+        click_second("我发现")
+        edit("wfaxian")
+        key(0xffff)  # Delete changes only the suffix. Discard the stale preview.
+        assert "我发现" not in panel()
+        key(ord("f"))
+        assert panel()[1] == "我发现"
+        assert key(ord("2")) == ["我发现"] and not panel()
+        edit("wfaxian")
+        key(ord("1"))
+        key(left)
+        assert panel()[1] == "发现"
+        assert key(ord("2")) == ["我发现"] and not panel()
+        edit("wofaxian")
+        for sym in (0xff08, 0xff08, ord("n"), ord("i")):
+            key(sym)
+        assert panel()[1] == "你发现"
+        assert key(ord("2")) == ["你发现"] and not panel()
+        # The prefix may already have suggested the same text as the whole.
+        type_word("wfaxian")
+        key(0xff50)  # Home
+        for _ in range(4):
+            key(0xff53)
+        assert panel()[0] == "我发现" and candidates.count("我发现") == 1
+        assert key(ord("1")) == ["我发现"] and not panel()
+        assert "合理咯" not in edit("hello")
+        assert type_word("gangtibian")[1] == "刚体变换"
+        ctx.Reset()
+
+        apply_controls({"neighbor": False})
+        wait_for(lambda: len(neighbors("wogaxian")) > 1 and "邻键" not in candidates[1])
+        assert edit("wfaxian")[1] == "我发现"
+        assert "〔纠错〕" in type_word("hsang")[1]
+        apply_controls({"neighbor": True, "edit_phrase": False})
+        wait_for(lambda: "我发现〔邻键〕" in neighbors("wogaxian"))
+        assert "我发现" not in edit("wfaxian")
+        apply_controls({"edit_phrase": True})
+        wait_for(lambda: edit("wfaxian")[1:2] == ["我发现"])
+        ctx.Reset()
+
     def test_suggestions():
         for raw, symbols in (("sheshidu", ["℃"]), ("she'shi'du", ["℃"]), ("du", ["°"]),
                              ("pi", ["π"]), ("omega", ["ω", "Ω"]), ("oumu", ["Ω"])):
@@ -337,6 +425,7 @@ def check():
         test_punctuation()
         test_arrows()
         test_suggestions()
+        test_edit_and_neighbors()
         repairs = {
             "hsang": "shang", "shnag": "shang",
             "hsangban": "shangban", "shnagban": "shangban",
@@ -372,7 +461,7 @@ def check():
         check_single_chars(type_word, key, panel)
         from typed_words import check as check_typed_words
         check_typed_words(type_word, key, panel, lambda: preedit_text)
-        print("符号候选、双侧上下文、模糊音开关、拼音光标、Shift、纠错及点选通过。")
+        print("符号候选、双侧上下文、模糊音开关、拼音光标、Shift、邻键与拼写纠错、整句编辑及点选通过。")
     finally:
         ctx.FocusOut()
         ctx.DestroyIC()

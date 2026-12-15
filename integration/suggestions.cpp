@@ -687,7 +687,8 @@ public:
         if (source->exhausted()) {
             return source;
         }
-        const auto &segment = ctx->composition().back();
+        auto &segment = ctx->composition().back();
+        segment.tags.erase(luneSuggestedTag);
         rime::an<rime::ConfigList> symbols;
         if (symbols_) {
             auto code = ctx->input().substr(segment.start);
@@ -791,6 +792,9 @@ public:
         }
         applyRewrites(words, picks.best(words.front(), rejected), rejected, segment.end);
         const auto suggested = picks.best(words.front(), rejected);
+        // A contextual choice, dictionary match or symbol is stronger evidence
+        // than guessing that the user pressed a neighboring key.
+        if (suggested || !terms.empty() || symbols) segment.tags.insert(luneSuggestedTag);
         // Hide a predictive alias such as 太小了吧 when the user already
         // has 吧 to the right of 太小了. Explicitly typed words stay selectable.
         if (!context.right.empty() && words.front()->end() == segment.end) {

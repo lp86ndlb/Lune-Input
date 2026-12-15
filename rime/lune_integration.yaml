@@ -9,6 +9,8 @@ patch:
     - lune_single_chars
   lune/single_char_slots: 3
   lune/spelling_hints: true
+  lune/neighbor_hints: true
+  lune/edit_phrase: true
   lune/symbol_candidates: true
   lune/context_candidates: true
   lune/personal_learning: false

@@ -9,7 +9,6 @@ import subprocess
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
-DEFAULT = ROOT / "dist/lune-input_0.2.0-1_amd64.deb"
 APP = "io.github.lp86ndlb.LuneInput.Settings"
 PLUGINS = {"lune": ("librime-lune.so", "librime-select.so"),
            "candidate-width": ("libclassicui-motion.so", "libclassicui-select.so")}
@@ -111,6 +110,8 @@ def check_user(launcher, reinstall):
     import yaml
     schema = yaml.safe_load((rime / "build/luna_pinyin_simp.schema.yaml").read_text())
     require(schema["lune"]["personal_learning"] is False, "Default schema enables personal learning")
+    for option in ("neighbor_hints", "edit_phrase"):
+        require(schema["lune"].get(option) is True, f"Missing default setting: {option}")
     prefs = rime / "lune_preferences.yaml"
     db = fcitx / "lune/personal/word-pairs.sqlite3"
     require(not db.exists(), "Setup created history without consent")
@@ -184,8 +185,11 @@ def check(deb, tmp):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("deb", type=Path, nargs="?", default=DEFAULT)
+    parser.add_argument("deb", type=Path, nargs="?")
     args = parser.parse_args()
     require(os.getuid() != 0, "Run this test as a normal user.")
+    if args.deb is None:
+        version = run("dpkg-parsechangelog", "-l", ROOT / "packaging/changelog", "-SVersion").strip()
+        args.deb = ROOT / f"dist/lune-input_{version}_amd64.deb"
     with tempfile.TemporaryDirectory(prefix="lune-check-deb-") as directory:
         check(args.deb.resolve(strict=True), Path(directory).resolve())

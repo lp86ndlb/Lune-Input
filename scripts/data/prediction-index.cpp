@@ -3,6 +3,8 @@
 #include <cstdint>
 #include <tuple>
 #include <iostream>
+#include <fstream>
+#include <cmath>
 #include <map>
 #include <set>
 #include <sstream>
@@ -18,28 +20,28 @@ struct Continuation {
     std::string reading;
 };
 
-void emitIndex(const char *prefix, const std::vector<std::string> &rows) {
-    std::cout << "static constexpr char " << prefix << "Readings[] =\n\"\"\n";
+void emitIndex(const char *prefix, const std::vector<std::string> &rows, std::ostream &out = std::cout) {
+    out << "static constexpr char " << prefix << "Readings[] =\n\"\"\n";
     std::vector<size_t> offsets;
     size_t offset = 0;
     for (const auto &row : rows) {
         offsets.push_back(offset);
         offset += row.size() + 1;
-        std::cout << '"';
+        out << '"';
         for (char ch : row) {
-            if (ch == '"' || ch == '\\') std::cout << '\\';
-            if (ch == '\t') std::cout << "\\t";
-            else std::cout << ch;
+            if (ch == '"' || ch == '\\') out << '\\';
+            if (ch == '\t') out << "\\t";
+            else out << ch;
         }
-        std::cout << "\\0\"\n";
+        out << "\\0\"\n";
     }
-    std::cout << ";\nstatic constexpr uint32_t " << prefix << "Offsets[] = {\n";
-    for (auto at : offsets) std::cout << at << ", ";
-    std::cout << "\n};\n";
+    out << ";\nstatic constexpr uint32_t " << prefix << "Offsets[] = {\n";
+    for (auto at : offsets) out << at << ", ";
+    out << "\n};\n";
 }
 
 int main(int argc, char **argv) {
-    if (argc != 2) return 1;
+    if (argc != 3) return 1;
     libime::LanguageModel model(argv[1]);
     const auto &trie = model.languageModelFile()->predictionTrie();
     std::set<std::string> predicted;
@@ -51,6 +53,9 @@ int main(int argc, char **argv) {
         return true;
     });
     std::set<std::string> readings;
+    // One common word per full spelling. Score both the literal reading and
+    // the proposed replacement against the same public language model.
+    std::map<std::string, std::pair<int, std::string>> keyboard;
     std::map<std::string, std::vector<Continuation>> compounds;
     for (std::string line; std::getline(std::cin, line);) {
         std::istringstream in(line);
@@ -59,6 +64,18 @@ int main(int argc, char **argv) {
             continue;
         auto length = fcitx::utf8::lengthValidated(word);
         if (length == 0 || length > 16) continue;
+        if (length >= 2 && length <= 6 && code.size() >= 5 &&
+            std::count(code.begin(), code.end(), '\'') + 1 == length &&
+            model.index(word) != model.unknown()) {
+            int cost = std::lround(-100 * model.singleWordScore(word));
+            if (cost <= 575) {
+                std::string key = code;
+                key.erase(std::remove(key.begin(), key.end(), '\''), key.end());
+                auto value = std::make_pair(cost, code + "\t" + word);
+                auto [it, added] = keyboard.emplace(key, value);
+                if (!added && value < it->second) it->second = value;
+            }
+        }
         if (predicted.count(word) && length <= 8) readings.insert(word + "\t" + code);
         // Retain lexical completions even if the model stores the expression
         // as separate tokens. Rank those behind strongly supported compounds.
@@ -96,4 +113,10 @@ int main(int argc, char **argv) {
     }
     emitIndex("prediction", {readings.begin(), readings.end()});
     emitIndex("compound", entries);
+    entries.clear();
+    for (const auto &[key, entry] : keyboard)
+        entries.push_back(key + "\t" + std::to_string(entry.first) + "\t" + entry.second);
+    std::ofstream out(argv[2]);
+    emitIndex("keyboard", entries, out);
+    return out.flush() ? 0 : 1;
 }

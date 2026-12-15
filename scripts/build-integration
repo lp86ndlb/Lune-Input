@@ -52,26 +52,34 @@ def write_spellings(path):
     codes = english.union(r[1].casefold() for f in ("en_dicts/cn_en.txt", "local_it.dict.yaml")
                           for r in rows(ROOT / "rime" / f))
 
-    def needs_protection(code):
-        # A transposed syllable can now occur inside a longer valid English
-        # or mixed word. Include only codes that would trigger either repair.
-        if not re.fullmatch("[a-z]+", code):
-            return False
-        for start in range(len(code) - 2):
-            for end in range(start + 3, min(start + longest, len(code)) + 1):
-                if code[start:end] in corrections and valid_pinyin(code[:start]) and valid_pinyin(code[end:]):
-                    return True
-        return any(valid_pinyin(code[:cut] + code[run.end():])
-                   for run in re.finditer(r"([a-z])\1+", code)
-                   for cut in range(run.start() + 1, run.end())) and not valid_pinyin(code)
+    # Compact, relocation-free lookup of literal English, mixed and IT codes.
+    codes = sorted(code for code in codes if re.fullmatch("[a-z]{3,}", code))
+    # Quarter-key units capture the stagger between adjacent QWERTY rows.
+    keys = {key: (row, 4 * col + offset)
+            for row, (letters, offset) in enumerate((("qwertyuiop", 0), ("asdfghjkl", 1), ("zxcvbnm", 3)))
+            for col, key in enumerate(letters)}
 
     with path.open("w") as out:
         print(f"constexpr size_t maxSyllableLength = {longest};", file=out)
-        for name, values in (("syllables", syllables), ("protectedCodes", filter(needs_protection, codes))):
-            print(f"constexpr std::string_view {name}[] = {{", file=out)
-            for value in sorted(values):
-                print(f'    "{value}",', file=out)
-            print("};", file=out)
+        print("constexpr std::string_view syllables[] = {", file=out)
+        for value in sorted(syllables):
+            print(f'    "{value}",', file=out)
+        print("};", file=out)
+        print("constexpr std::string_view neighbors[] = {", file=out)
+        for key in sorted(keys):
+            row, x = keys[key]
+            adjacent = "".join(k for k, (r, y) in keys.items()
+                               if k != key and abs(row - r) <= 1 and abs(x - y) <= 4)
+            print(f'    "{adjacent}", // {key}', file=out)
+        print("};", file=out)
+        offsets = []
+        at = 0
+        print('constexpr char protectedCodes[] = ""', file=out)
+        for code in codes:
+            offsets.append(str(at))
+            print(f'    "{code}\\0"', file=out)
+            at += len(code) + 1
+        print(";\nconstexpr uint32_t protectedOffsets[] = {" + ",".join(offsets) + "};", file=out)
         print("constexpr Spelling transpositions[] = {", file=out)
         for typo, corrected in sorted(corrections.items()):
             print(f'    {{"{typo}", "{corrected}"}},', file=out)
@@ -122,7 +130,7 @@ def main():
         readings = work / "pinyin.txt"
         subprocess.run(["libime_pinyindict", "-d", "/usr/share/libime/sc.dict", readings], check=True)
         with readings.open("rb") as word_list, (work / "prediction_readings.inc").open("wb") as index:
-            subprocess.run([generator, "/usr/lib/x86_64-linux-gnu/libime/zh_CN.lm"],
+            subprocess.run([generator, "/usr/lib/x86_64-linux-gnu/libime/zh_CN.lm", work / "keyboard.inc"],
                            stdin=word_list, stdout=index, check=True)
 
         def compile_file(src):

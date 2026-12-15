@@ -1,3 +1,13 @@
+lune-input (0.2.0-2) noble; urgency=medium
+
+  * Offer common QWERTY neighbor corrections without replacing the first
+    candidate or displacing contextual and vocabulary suggestions.
+  * Keep a whole-phrase candidate while editing earlier syllables.
+  * Add independent settings for both features. Keep personal learning
+    disabled by default and preserve existing preferences on upgrade.
+
+ -- Lune Input <168278005+lp86ndlb@users.noreply.github.com>  Tue, 15 Dec 2026 21:00:00 +0800
+
 lune-input (0.2.0-1) noble; urgency=medium
 
   * Package the v0.2.0 input integration, X11 renderer and settings for

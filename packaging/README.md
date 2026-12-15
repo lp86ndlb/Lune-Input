@@ -1,6 +1,6 @@
 # Debian 安装包
 
-安装方法见 [README](../README.md#安装与升级)。以下步骤面向维护者，使用 Ubuntu 24.04 LTS amd64 和本目录所在的源码版本。原始 `v0.2.0` 标签早于 Debian 打包脚本。
+安装方法见 [README](../README.md#安装与升级)。以下步骤面向维护者，使用 Ubuntu 24.04 LTS amd64 和本目录所在的源码版本。请使用发布页的 `Lune-Input-v0.2.0-2.tar.gz`。原始 `v0.2.0` 标签早于 Debian 打包脚本。
 
 ## 构建
 
@@ -13,7 +13,7 @@ sudo apt install dpkg-dev binutils xz-utils python3-yaml desktop-file-utils
 ./scripts/build-integration
 ./scripts/build-renderer
 ./scripts/build-deb
-(cd dist && sha256sum -c lune-input_0.2.0-1_amd64.deb.sha256)
+(cd dist && sha256sum -c lune-input_0.2.0-2_amd64.deb.sha256)
 ./tests/check-deb
 ```
 

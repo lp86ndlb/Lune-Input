@@ -30,6 +30,8 @@ private:
     const LuneRevision *revision_;
 };
 
+// Passed to later filters on the current segment, never across sessions.
+inline constexpr char luneSuggestedTag[] = "lune_suggested";
 void registerLuneSuggestions();
 bool refreshLuneMenu(uintptr_t session);
 bool luneWantsContext(uintptr_t session);
